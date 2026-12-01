@@ -1,0 +1,95 @@
+import type { Page } from "@/lib/types";
+import { Icon } from "@/components/ui/icon";
+import { AiLabel } from "@/components/ui/badges";
+
+export function Sidebar({
+  page,
+  navigate,
+  onGuide,
+  onLogout,
+}: {
+  page: Page;
+  navigate: (p: Page) => void;
+  onGuide: () => void;
+  onLogout: () => void;
+}) {
+  const nav = [
+    ["dashboard", "grid", "Dashboard"],
+    ["orders", "box", "Pesanan"],
+    ["queue", "queue", "Antrean"],
+    ["finance", "money", "Keuangan"],
+    ["add", "plus", "Tambah Pesanan"],
+    ["ai", "spark", "Rapikan dengan AI"],
+  ] as [Page, string, string][];
+  return (
+    <aside className="sidebar">
+      <button className="brand" onClick={() => navigate("dashboard")}>
+        <span className="brand-mark">G</span>
+        <span>
+          <b>GSP</b>
+          <small>Order System</small>
+        </span>
+      </button>
+      <nav aria-label="Navigasi utama">
+        {nav.map(([id, icon, label]) => (
+          <button key={id} className={page === id ? "active" : ""} onClick={() => navigate(id)}>
+            <Icon name={icon} />
+            <span>{label}</span>
+            {id === "ai" && <AiLabel />}
+          </button>
+        ))}
+      </nav>
+      <div className="sidebar-bottom">
+        <button onClick={onGuide}>
+          <Icon name="help" />
+          <span>Panduan</span>
+        </button>
+        <button onClick={onLogout}>
+          <Icon name="logout" />
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+export function MobileNav({ page, navigate }: { page: Page; navigate: (p: Page) => void }) {
+  const nav = [
+    ["dashboard", "grid", "Beranda"],
+    ["orders", "box", "Pesanan"],
+    ["finance", "money", "Keuangan"],
+    ["add", "plus", "Tambah"],
+    ["queue", "queue", "Antrean"],
+  ] as [Page, string, string][];
+  return (
+    <nav className="mobile-nav">
+      {nav.map(([id, icon, label]) => (
+        <button key={id} className={page === id ? "active" : ""} onClick={() => navigate(id)}>
+          <Icon name={icon} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function Header({ onGuide }: { onGuide: () => void }) {
+  return (
+    <header className="topbar">
+      <div>
+        <p>GSP Apparel</p>
+        <span>Semarang</span>
+      </div>
+      <div className="top-actions">
+        <button className="icon-button" onClick={onGuide} aria-label="Buka panduan">
+          <Icon name="help" />
+        </button>
+        <div className="avatar">GA</div>
+        <div className="admin-name">
+          <b>Admin GSP</b>
+          <span>Administrator</span>
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,63 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useApp } from "@/components/app-provider";
+import { Login } from "@/components/auth/login";
+import { Sidebar, MobileNav, Header } from "@/components/layout/nav";
+import { GuideModal } from "@/components/overlays/guide-modal";
+import { ConfirmModal } from "@/components/overlays/confirm-modal";
+import { Toast } from "@/components/overlays/toast";
+import type { Page } from "@/lib/types";
+
+function pageFromPath(pathname: string): Page {
+  if (pathname === "/") return "dashboard";
+  if (pathname === "/orders/new") return "add";
+  if (pathname.startsWith("/orders/")) return "detail";
+  if (pathname.startsWith("/orders")) return "orders";
+  if (pathname.startsWith("/finance")) return "finance";
+  if (pathname.startsWith("/ai")) return "ai";
+  if (pathname.startsWith("/queue")) return "queue";
+  return "dashboard";
+}
+
+export function AppFrame({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const {
+    loggedIn,
+    login,
+    logout,
+    navigate,
+    guideOpen,
+    openGuide,
+    closeGuide,
+    deleteOrder,
+    setDeleteOrder,
+    confirmDelete,
+    toast,
+  } = useApp();
+
+  if (!loggedIn) return <Login onLogin={login} />;
+
+  const page = pageFromPath(pathname);
+
+  return (
+    <div className="app-shell">
+      <Sidebar page={page} navigate={navigate} onGuide={openGuide} onLogout={logout} />
+      <div className="main-area">
+        <Header onGuide={openGuide} />
+        <main className="content">{children}</main>
+      </div>
+      <MobileNav page={page} navigate={navigate} />
+      {guideOpen && <GuideModal onClose={closeGuide} />}
+      {deleteOrder && (
+        <ConfirmModal
+          order={deleteOrder}
+          onClose={() => setDeleteOrder(null)}
+          onConfirm={confirmDelete}
+        />
+      )}
+      {toast && <Toast {...toast} />}
+    </div>
+  );
+}
