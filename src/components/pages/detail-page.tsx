@@ -1,34 +1,43 @@
 import { useState } from "react";
-import { daysUntil, formatDate } from "@/lib/format";
-import type { DetailRow, FinanceData, Order, Page, Status } from "@/lib/types";
+import { PAYMENT_STATUSES } from "@/lib/constants";
+import { daysUntil, formatCurrency, formatDate } from "@/lib/format";
+import type { DetailRow, Order, Page, PaymentStatusLabel, Status } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 import { DeadlineBadge, RiskBadge, StatusBadge } from "@/components/ui/badges";
 import { PageTitle, SelectStatus } from "@/components/ui/page-title";
 import { EmptyState } from "@/components/orders/empty-state";
-import { FinanceCard } from "@/components/detail/finance-card";
 import { OrderDetailsCard } from "@/components/detail/order-details-card";
 import { HistoryList } from "@/components/detail/history-list";
 import { Stepper } from "@/components/ui/stepper";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function DetailPage({
   order,
+  loading,
   navigate,
   onStatus,
   onDelete,
   onDetails,
-  onFinance,
+  onPaymentStatus,
   notify,
 }: {
-  order?: Order;
+  order?: Order | null;
+  loading?: boolean;
   navigate: (p: Page) => void;
-  onStatus: (id: string, s: Status) => void;
+  onStatus: (id: string, s: Status) => Promise<unknown>;
   onDelete: (o: Order) => void;
-  onDetails: (id: string, details: DetailRow[]) => void;
-  onFinance: (id: string, finance: FinanceData) => void;
-  notify: (message: string) => void;
+  onDetails: (id: string, details: DetailRow[]) => Promise<unknown>;
+  onPaymentStatus: (id: string, paymentStatus: PaymentStatusLabel) => Promise<unknown>;
+  notify: (message: string, type?: "success" | "error") => void;
 }) {
   const [editing, setEditing] = useState(false);
+
+  if (loading) return <Skeleton />;
   if (!order) return <EmptyState navigate={navigate} />;
+
+  const isClosed = ["Selesai", "Dikirim"].includes(order.status);
+  const batchSize = order.embroideryBatchSize || 12;
+
   return (
     <>
       <button className="back-btn" onClick={() => navigate("orders")}>
@@ -36,7 +45,7 @@ export function DetailPage({
       </button>
       <PageTitle
         title={order.id}
-        subtitle={`Pesanan dari ${order.customer}`}
+        subtitle={`${order.taskName} · ${order.product}`}
         action={
           <button className="danger-outline" onClick={() => onDelete(order)}>
             <Icon name="trash" />
@@ -44,15 +53,13 @@ export function DetailPage({
           </button>
         }
       />
-      <div
-        className={`detail-layout ${["Selesai", "Dikirim"].includes(order.status) ? "no-risk-layout" : ""}`}
-      >
+      <div className={`detail-layout ${isClosed ? "no-risk-layout" : ""}`}>
         <div className="detail-main">
           <section className="card detail-card">
             <div className="card-heading">
               <div>
                 <h2>Informasi Pesanan</h2>
-                <p>Detail utama pesanan produksi.</p>
+                <p>Detail utama pesanan produksi &amp; estimasi pengerjaan.</p>
               </div>
               <StatusBadge status={order.status} />
             </div>
@@ -70,6 +77,31 @@ export function DetailPage({
                 <b>{order.quantity} pcs</b>
               </div>
               <div>
+                <span>Sisa produksi</span>
+                <b>{order.remaining} pcs</b>
+              </div>
+              <div>
+                <span>Harga per pcs</span>
+                <b>{order.unitPrice ? formatCurrency(order.unitPrice) : "-"}</b>
+              </div>
+              <div>
+                <span>Pembayaran</span>
+                <select
+                  aria-label="Status pembayaran"
+                  className="status-select compact"
+                  value={order.paymentStatus}
+                  onChange={(e) =>
+                    void onPaymentStatus(order.id, e.target.value as PaymentStatusLabel)
+                  }
+                >
+                  {PAYMENT_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
                 <span>Tanggal masuk</span>
                 <b>{formatDate(order.received)}</b>
               </div>
@@ -79,20 +111,24 @@ export function DetailPage({
                 <DeadlineBadge deadline={order.deadline} />
               </div>
               <div>
-                <span>Sisa produksi</span>
-                <b>{order.remaining} pcs</b>
+                <span>Estimasi durasi</span>
+                <b>
+                  {order.estimatedDurationDays} hari (sisa {order.estimatedRemainingDays} hari)
+                </b>
               </div>
             </div>
-            <a className="design-link" href={order.design} target="_blank" rel="noreferrer">
-              <span>
-                <Icon name="external" />
+            {order.design && (
+              <a className="design-link" href={order.design} target="_blank" rel="noreferrer">
                 <span>
-                  <small>Tautan desain</small>
-                  <b>Buka desain di Google Drive</b>
+                  <Icon name="external" />
+                  <span>
+                    <small>Tautan desain</small>
+                    <b>Buka desain di Google Drive</b>
+                  </span>
                 </span>
-              </span>
-              <Icon name="arrow" />
-            </a>
+                <Icon name="arrow" />
+              </a>
+            )}
             {order.notes && (
               <div className="notes">
                 <span>Catatan</span>
@@ -100,8 +136,9 @@ export function DetailPage({
               </div>
             )}
           </section>
-          <FinanceCard order={order} onFinance={onFinance} notify={notify} />
+
           <OrderDetailsCard order={order} onDetails={onDetails} notify={notify} />
+
           <section className="card detail-card">
             <div className="card-heading">
               <div>
@@ -115,8 +152,8 @@ export function DetailPage({
                 <>
                   <SelectStatus
                     value={order.status}
-                    onChange={(s) => {
-                      onStatus(order.id, s);
+                    onChange={async (s) => {
+                      await onStatus(order.id, s);
                       setEditing(false);
                     }}
                   />
@@ -131,9 +168,11 @@ export function DetailPage({
               )}
             </div>
           </section>
+
           <HistoryList history={order.history} />
         </div>
-        {!["Selesai", "Dikirim"].includes(order.status) && (
+
+        {!isClosed && (
           <aside className="card risk-card">
             <div className="risk-card-title">
               <span>
@@ -143,20 +182,26 @@ export function DetailPage({
             </div>
             <RiskBadge risk={order.risk} />
             <div className="risk-score">
-              <strong>
-                {order.risk === "Tinggi" ? "86" : order.risk === "Sedang" ? "58" : "24"}
-              </strong>
+              <strong>{order.riskScore}</strong>
               <span>/ 100</span>
             </div>
             <p>
-              {daysUntil(order.deadline) < 0
-                ? `Tenggat terlewati ${Math.abs(daysUntil(order.deadline))} hari.`
-                : `Tenggat ${daysUntil(order.deadline)} hari lagi,`}{" "}
-              sisa {order.remaining} pcs, kapasitas bordir 12 pcs per proses.
+              {order.riskReason ||
+                `${
+                  daysUntil(order.deadline) < 0
+                    ? `Tenggat terlewati ${Math.abs(daysUntil(order.deadline))} hari.`
+                    : `Tenggat ${daysUntil(order.deadline)} hari lagi,`
+                } sisa ${order.remaining} pcs, estimasi sisa ${order.estimatedRemainingDays} hari.`}
             </p>
             <div className="capacity">
-              <span>Estimasi proses bordir</span>
-              <b>{Math.ceil(order.remaining / 12)} proses</b>
+              <span>
+                {order.requiresEmbroidery ? "Estimasi proses bordir" : "Estimasi sisa pengerjaan"}
+              </span>
+              <b>
+                {order.requiresEmbroidery
+                  ? `${Math.ceil(order.remaining / batchSize)} proses`
+                  : `${order.estimatedRemainingDays} hari`}
+              </b>
             </div>
           </aside>
         )}

@@ -2,7 +2,8 @@ import type { FinanceData, Order } from "@/lib/types";
 
 export const financeSummary = (order: Order) => {
   const data = order.finance;
-  const revenue = (data?.pricePerItem || 0) * order.quantity;
+  const unitPrice = data?.pricePerItem ?? order.unitPrice ?? 0;
+  const revenue = unitPrice * order.quantity;
   const cost = data
     ? data.materialCost +
       data.sewingCost +
@@ -12,14 +13,22 @@ export const financeSummary = (order: Order) => {
       data.otherCost
     : 0;
   const profit = revenue - cost;
+  const paid =
+    data?.paid ??
+    (order.paymentStatus === "Lunas"
+      ? revenue
+      : order.paymentStatus === "DP"
+        ? Math.round(revenue * 0.5)
+        : 0);
   return {
     revenue,
     cost,
     profit,
     margin: revenue ? (profit / revenue) * 100 : 0,
-    remaining: revenue - (data?.paid || 0),
+    remaining: revenue - paid,
   };
 };
+
 export const finance = (
   pricePerItem: number,
   totalCost: number,

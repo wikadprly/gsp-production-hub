@@ -1,55 +1,94 @@
-import { useEffect, useMemo, useState } from "react";
-import { daysUntil } from "@/lib/format";
+import { useEffect, useState } from "react";
 import { STATUSES } from "@/lib/constants";
-import type { Order, Page, Status } from "@/lib/types";
+import type { Order, OrdersListResponse, Page, Status } from "@/lib/types";
 import { PageTitle } from "@/components/ui/page-title";
 import { Icon } from "@/components/ui/icon";
 import { EmptyState } from "@/components/orders/empty-state";
 import { OrderTable } from "@/components/orders/order-table";
 
 export function OrdersPage({
-  orders,
+  refreshKey,
   navigate,
   onStatus,
   onDelete,
   preset,
+  onClearPreset,
 }: {
-  orders: Order[];
+  refreshKey: number;
   navigate: (p: Page, id?: string) => void;
-  onStatus: (id: string, s: Status) => void;
+  onStatus: (id: string, s: Status) => Promise<Order | null>;
   onDelete: (o: Order) => void;
   preset: "Minggu ini" | "Terlambat" | null;
+  onClearPreset: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("Semua Status");
   const [deadline, setDeadline] = useState("Semua Tenggat");
   const [sort, setSort] = useState("Risiko Tertinggi");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<OrdersListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
-    if (preset) setDeadline(preset);
-  }, [preset]);
-  const filtered = useMemo(() => {
-    const riskOrder = { Tinggi: 0, Sedang: 1, Rendah: 2 };
-    return orders
-      .filter((o) => o.customer.toLowerCase().includes(search.toLowerCase()))
-      .filter((o) => status === "Semua Status" || o.status === status)
-      .filter(
-        (o) =>
-          deadline === "Semua Tenggat" ||
-          (deadline === "Minggu ini"
-            ? daysUntil(o.deadline) >= 0 && daysUntil(o.deadline) <= 7
-            : daysUntil(o.deadline) < 0),
-      )
-      .sort((a, b) =>
-        sort === "Risiko Tertinggi"
-          ? riskOrder[a.risk] - riskOrder[b.risk]
-          : new Date(a.deadline).getTime() - new Date(b.deadline).getTime(),
-      );
-  }, [orders, search, status, deadline, sort]);
+    if (preset) {
+      setDeadline(preset);
+      setPage(1);
+      onClearPreset();
+    }
+  }, [preset, onClearPreset]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: "25",
+      sort:
+        sort === "Tenggat Terdekat"
+          ? "deadline"
+          : sort === "Terbaru"
+            ? "newest"
+            : "risk",
+    });
+    if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
+    if (status !== "Semua Status") params.set("status", status);
+    if (deadline !== "Semua Tenggat") params.set("deadline", deadline);
+
+    (async () => {
+      try {
+        const res = await fetch(`/api/orders?${params.toString()}`, { cache: "no-store" });
+        if (active && res.ok) {
+          const json = (await res.json()) as OrdersListResponse;
+          setData(json);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [page, debouncedSearch, status, deadline, sort, refreshKey]);
+
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
+
   return (
     <>
       <PageTitle
         title="Daftar Pesanan"
-        subtitle={`${orders.length} pesanan tersimpan di sistem.`}
+        subtitle={`${total.toLocaleString("id-ID")} pesanan ditemukan di database.`}
         action={
           <button className="primary-btn" onClick={() => navigate("add")}>
             <Icon name="plus" />
@@ -62,8 +101,8 @@ export function OrdersPage({
           <label className="search-box">
             <Icon name="search" />
             <input
-              aria-label="Cari nama pemesan"
-              placeholder="Cari nama pemesan..."
+              aria-label="Cari nama pemesan atau kode pesanan"
+              placeholder="Cari pemesan, ID (GSP-...), atau produk..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -71,7 +110,10 @@ export function OrdersPage({
           <select
             aria-label="Filter status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
           >
             <option>Semua Status</option>
             {STATUSES.map((s) => (
@@ -81,7 +123,10 @@ export function OrdersPage({
           <select
             aria-label="Filter tenggat"
             value={deadline}
-            onChange={(e) => setDeadline(e.target.value)}
+            onChange={(e) => {
+              setDeadline(e.target.value);
+              setPage(1);
+            }}
           >
             <option>Semua Tenggat</option>
             <option>Minggu ini</option>
@@ -90,24 +135,59 @@ export function OrdersPage({
           <select
             aria-label="Urutkan pesanan"
             value={sort}
-            onChange={(e) => setSort(e.target.value)}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
           >
             <option>Risiko Tertinggi</option>
             <option>Tenggat Terdekat</option>
+            <option>Terbaru</option>
           </select>
         </div>
-        {filtered.length ? (
+
+        {loading && !items.length ? (
+          <div style={{ padding: "40px 24px", textAlign: "center", color: "#64748b" }}>
+            Memuat daftar pesanan dari database...
+          </div>
+        ) : items.length ? (
           <OrderTable
-            orders={filtered}
-            onStatus={onStatus}
+            orders={items}
+            onStatus={(id, nextStatus) => {
+              void onStatus(id, nextStatus);
+            }}
             onOpen={(id) => navigate("detail", id)}
             onDelete={onDelete}
           />
         ) : (
           <EmptyState navigate={navigate} />
         )}
-        <div className="table-footer">
-          Menampilkan <b>{filtered.length}</b> dari {orders.length} pesanan
+
+        <div className="table-footer pagination-bar">
+          <span>
+            Menampilkan <b>{items.length}</b> dari <b>{total.toLocaleString("id-ID")}</b> pesanan
+            {totalPages > 1 ? ` · Halaman ${page} / ${totalPages}` : ""}
+          </span>
+          {totalPages > 1 && (
+            <div className="pagination-actions">
+              <button
+                type="button"
+                className="secondary-btn"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                ← Sebelumnya
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Berikutnya →
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </>

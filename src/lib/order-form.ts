@@ -1,4 +1,5 @@
 import { isoFromNow } from "@/lib/format";
+import type { PaymentStatusLabel } from "@/lib/types";
 
 export type OrderFormValues = {
   customer: string;
@@ -8,15 +9,12 @@ export type OrderFormValues = {
   deadline: string;
   design: string;
   notes: string;
-  pricePerItem: string;
-  materialCost: string;
-  sewingCost: string;
-  decorationCost: string;
-  accessoriesCost: string;
-  packingCost: string;
-  otherCost: string;
-  downPayment: string;
+  unitPrice: string;
+  paymentStatus: PaymentStatusLabel;
+  estimatedDurationDays: string;
+  aiParseLogId?: string;
 };
+
 export const blankOrderForm = (): OrderFormValues => ({
   customer: "",
   product: "",
@@ -25,12 +23,7 @@ export const blankOrderForm = (): OrderFormValues => ({
   deadline: "",
   design: "",
   notes: "",
-  pricePerItem: "",
-  materialCost: "",
-  sewingCost: "",
-  decorationCost: "",
-  accessoriesCost: "",
-  packingCost: "",
-  otherCost: "",
-  downPayment: "",
+  unitPrice: "",
+  paymentStatus: "Belum Bayar",
+  estimatedDurationDays: "",
 });

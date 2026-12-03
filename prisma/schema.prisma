@@ -1,0 +1,264 @@
+// Prisma Schema — GSP Apparel Production Hub (MVP)
+// Database: PostgreSQL (Local Dev -> siap migrasi ke Neon)
+// Selaras dengan cakupan MVP (README.md) dan dataset Data_Dummy_GSP_Apparel (2).xlsx
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // Uncomment saat memakai PostgreSQL cloud dengan connection pooling (mis. Neon):
+  // directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+/// Satu role admin sesuai cakupan MVP.
+enum UserRole {
+  ADMIN
+}
+
+/// Tahapan status pesanan/produksi.
+/// Memetakan 1:1 kolom `Progres` pada Data_Dummy_GSP_Apparel.xlsx
+/// (Pengajuan, Diterima, Produksi, Selesai) serta tahap akhir `DIKIRIM` di MVP.
+enum OrderStatus {
+  PENGAJUAN // Excel: Pengajuan (baru masuk / belum dikonfirmasi)
+  DITERIMA // Excel: Diterima (masuk antrean / Belum Dikerjakan)
+  PRODUKSI // Excel: Produksi (Sedang Dikerjakan)
+  SELESAI // Excel & UI: Selesai diproduksi
+  DIKIRIM // UI & alur MVP: Sudah dikirim ke pelanggan
+}
+
+/// Status pembayaran sederhana (bukan modul akuntansi).
+/// Memetakan kolom `Pembayaran` pada Excel (`DP`, `Lunas`) + status awal `BELUM_BAYAR`.
+enum PaymentStatus {
+  BELUM_BAYAR
+  DP
+  LUNAS
+}
+
+/// Kategori risiko keterlambatan dari formula Excel / model Data Science.
+/// Rendah (0-33), Sedang (34-66), Tinggi (67-100).
+enum RiskCategory {
+  RENDAH
+  SEDANG
+  TINGGI
+}
+
+/// Kanal masuk pesanan / sumber teks untuk AI parsing.
+enum OrderChannel {
+  WHATSAPP
+  INSTAGRAM
+  OFFLINE
+  EXCEL
+}
+
+/// Pilihan jenis lengan pada rincian per orang.
+enum SleeveType {
+  PENDEK
+  PANJANG
+}
+
+/// Klasifikasi intent pesan pelanggan (4 kelas wajib MVP).
+enum MessageIntent {
+  PEMESANAN
+  TANYA_PRODUK
+  KELUHAN
+  LAINNYA
+}
+
+/// Status alur tinjauan hasil AI parsing sebelum disimpan menjadi pesanan.
+enum AiParseStatus {
+  DRAFT // Hasil AI baru keluar, menunggu tinjauan admin
+  REVIEWED // Sudah ditinjau/dikoreksi admin
+  SAVED // Sudah disimpan ke tabel orders
+  REJECTED // Ditolak / dibatalkan / bukan pesanan
+  FAILED // Pemanggilan AI gagal atau teks tidak dikenali
+}
+
+// ============================================================================
+// MODELS
+// ============================================================================
+
+/// Akun admin untuk autentikasi akses web admin.
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(ADMIN)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  orders        Order[]
+  statusChanges OrderStatusHistory[]
+  aiParseLogs   AiParseLog[]
+
+  @@map("users")
+}
+
+/// Master jenis produk GSP Apparel (8 kategori sesuai kolom `Barang` di Excel):
+/// Kemeja PDH Organisasi, Jaket Angkatan, Vest, Kaos, Lanyard, ID Card, Plakat, Pin.
+model Product {
+  id                  String   @id @default(cuid())
+  name                String   @unique
+  slug                String   @unique
+  requiresEmbroidery  Boolean  @default(false) @map("requires_embroidery")
+  embroideryBatchSize Int      @default(12) @map("embroidery_batch_size")
+  defaultMinDays      Int?     @map("default_min_days")
+  defaultMaxDays      Int?     @map("default_max_days")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  orders Order[]
+
+  @@map("products")
+}
+
+/// Tabel inti pesanan & produksi.
+/// Menampung seluruh kolom sheet `Data Dummy` dari Data_Dummy_GSP_Apparel.xlsx
+/// sekaligus field MVP aplikasi web admin.
+model Order {
+  id              String       @id @default(cuid())
+  orderCode       String       @unique @map("order_code") // Contoh: GSP-1048
+  taskName        String       @map("task_name") // Excel: Tugas (mis. "BEM NIRMALA 2064")
+  customerName    String       @map("customer_name") // Nama pemesan / organisasi (mis. "BEM NIRMALA")
+  customerContact String?      @map("customer_contact") // Opsional, kontak sintetis WA/IG
+  channel         OrderChannel @default(WHATSAPP)
+
+  productId String  @map("product_id")
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  unitPrice     Int           @default(0) @map("unit_price") // Excel: Harga (per pcs, Rp)
+  quantity      Int // Excel: Jumlah (pcs)
+  remainingQty  Int           @map("remaining_qty") // Sisa pcs produksi (0 saat SELESAI/DIKIRIM)
+  status        OrderStatus   @default(PENGAJUAN) // Excel: Progres
+  paymentStatus PaymentStatus @default(BELUM_BAYAR) @map("payment_status") // Excel: Pembayaran
+
+  receivedAt             DateTime @map("received_at") @db.Date // Excel: Tanggal Masuk
+  deadlineAt             DateTime @map("deadline_at") @db.Date // Excel: Deadline
+  estimatedDurationDays  Int      @map("estimated_duration_days") // Excel: Estimasi Durasi (Hari)
+  estimatedRemainingDays Int      @map("estimated_remaining_days") // Excel: Estimasi Sisa Pengerjaan (Hari)
+
+  // Snapshot penilaian risiko terbaru (untuk sorting antrean prioritas & dashboard cepat)
+  riskScore      Int          @default(0) @map("risk_score") // Excel: Risk Score (0-100)
+  riskCategory   RiskCategory @default(RENDAH) @map("risk_category") // Excel: Kategori Risiko
+  riskReason     String?      @map("risk_reason") @db.Text // Indikator / alasan skor risiko
+  riskAssessedAt DateTime?    @map("risk_assessed_at") // Excel: Waktu Penilaian
+
+  designUrl    String? @map("design_url") // Tautan desain Google Drive
+  notes        String? @db.Text // Catatan bahan, warna, bordir, revisi
+  sourceRowRef Int?    @unique @map("source_row_ref") // Nomor baris Excel `Data Dummy` (opsional untuk seed/import)
+
+  createdById String?  @map("created_by_id")
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  items           OrderItemDetail[]
+  statusHistory   OrderStatusHistory[]
+  aiParseLogs     AiParseLog[]
+  riskAssessments RiskAssessment[]
+
+  @@index([status])
+  @@index([riskCategory, riskScore(sort: Desc)])
+  @@index([deadlineAt])
+  @@index([receivedAt])
+  @@index([productId])
+  @@index([customerName])
+  @@index([paymentStatus])
+  @@map("orders")
+}
+
+/// Rincian pesanan per orang (nama, ukuran, lengan, name tag, posisi logo)
+/// untuk kebutuhan tim potong, jahit, dan bordir.
+model OrderItemDetail {
+  id            String     @id @default(cuid())
+  orderId       String     @map("order_id")
+  order         Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sortOrder     Int        @default(0) @map("sort_order")
+  recipientName String     @map("recipient_name")
+  size          String     @default("M")
+  sleeve        SleeveType @default(PENDEK)
+  nameTag       String?    @map("name_tag")
+  logoPosition  String?    @map("logo_position")
+  extra         String?
+  notes         String?
+  isUncertain   Boolean    @default(false) @map("is_uncertain") // Penanda "Perlu dicek" dari hasil AI
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  @@index([orderId, sortOrder])
+  @@map("order_item_details")
+}
+
+/// Riwayat perubahan status produksi tiap pesanan.
+model OrderStatusHistory {
+  id          String       @id @default(cuid())
+  orderId     String       @map("order_id")
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus  OrderStatus? @map("from_status")
+  toStatus    OrderStatus  @map("to_status")
+  note        String?
+  changedById String?      @map("changed_by_id")
+  changedBy   User?        @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  changedAt   DateTime     @default(now()) @map("changed_at")
+
+  @@index([orderId, changedAt])
+  @@map("order_status_histories")
+}
+
+/// Riwayat pemrosesan AI parsing & klasifikasi intent.
+/// Memetakan sheet `Data Parsing` (`Baris Data Dummy`, `Kalimat`) di Excel
+/// serta log pemanggilan Generative AI (Gemini / OpenAI) lewat FastAPI.
+model AiParseLog {
+  id               String        @id @default(cuid())
+  orderId          String?       @map("order_id")
+  order            Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  sourceChannel    OrderChannel  @default(WHATSAPP) @map("source_channel")
+  sourceRowRef     Int?          @map("source_row_ref") // Excel `Data Parsing`: Baris Data Dummy
+  rawText          String        @map("raw_text") @db.Text // Excel `Data Parsing`: Kalimat
+  intent           MessageIntent @default(PEMESANAN)
+  intentConfidence Float?        @map("intent_confidence")
+  extractedData    Json?         @map("extracted_data") // Output JSON terstruktur dari AI
+  needsReview      Boolean       @default(true) @map("needs_review")
+  status           AiParseStatus @default(DRAFT)
+  modelName        String?       @map("model_name") // Mis. gemini-2.5-flash / gpt-4o-mini
+  errorMessage     String?       @map("error_message") @db.Text
+  createdById      String?       @map("created_by_id")
+  createdBy        User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedAt       DateTime?     @map("reviewed_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@index([intent])
+  @@index([status])
+  @@index([sourceRowRef])
+  @@map("ai_parse_logs")
+}
+
+/// Riwayat hasil prediksi skor risiko keterlambatan dari model Data Science.
+/// Menyimpan snapshot fitur & indikator agar evaluasi risiko dapat dilacak dari waktu ke waktu.
+model RiskAssessment {
+  id                     String       @id @default(cuid())
+  orderId                String       @map("order_id")
+  order                  Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  score                  Int // 0 - 100
+  category               RiskCategory
+  reason                 String?      @db.Text
+  factors                Json? // Detail fitur/indikator (sisa hari, beban bordir, dll.)
+  estimatedRemainingDays Int          @map("estimated_remaining_days")
+  deadlineAtSnapshot     DateTime     @map("deadline_at_snapshot") @db.Date
+  statusAtSnapshot       OrderStatus  @map("status_at_snapshot")
+  modelVersion           String?      @map("model_version")
+  assessedAt             DateTime     @default(now()) @map("assessed_at")
+
+  @@index([orderId, assessedAt(sort: Desc)])
+  @@map("risk_assessments")
+}

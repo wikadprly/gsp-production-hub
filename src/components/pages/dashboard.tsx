@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { daysUntil, formatDate } from "@/lib/format";
-import type { Order, Page } from "@/lib/types";
+import type { DashboardResponse, Page } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 import { AiLabel, RiskWithReason } from "@/components/ui/badges";
 import { PageTitle, StatCard } from "@/components/ui/page-title";
@@ -8,40 +8,29 @@ import { EmptyState } from "@/components/orders/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function Dashboard({
-  orders,
+  data,
   navigate,
   onFilter,
   onAi,
   loading,
 }: {
-  orders: Order[];
+  data: DashboardResponse | null;
   navigate: (p: Page, id?: string) => void;
   onFilter: (filter: "Minggu ini" | "Terlambat") => void;
   onAi: (draft?: string) => void;
   loading: boolean;
 }) {
   const [quickText, setQuickText] = useState("");
-  const active = orders.filter((o) => !["Selesai", "Dikirim"].includes(o.status));
-  const priority = [...active]
-    .sort(
-      (a, b) =>
-        ({ Tinggi: 0, Sedang: 1, Rendah: 2 })[a.risk] - { Tinggi: 0, Sedang: 1, Rendah: 2 }[b.risk],
-    )
-    .slice(0, 5);
-  const approaching = active.filter(
-    (o) => daysUntil(o.deadline) >= 0 && daysUntil(o.deadline) <= 3,
-  ).length;
-  const overdue = active.filter((o) => daysUntil(o.deadline) < 0).length;
-  const workingPcs = orders
-    .filter((o) => o.status === "Sedang Dikerjakan")
-    .reduce((total, order) => total + order.remaining, 0);
-  const processes = Math.ceil(workingPcs / 12);
-  if (loading) return <Skeleton />;
+
+  if (loading || !data) return <Skeleton />;
+
+  const { stats, priorityOrders } = data;
+
   return (
     <>
       <PageTitle
-        title="Selamat pagi, Admin"
-        subtitle="Berikut ringkasan produksi GSP Apparel hari ini."
+        title="Dashboard Produksi"
+        subtitle={`Ringkasan ${stats.total.toLocaleString("id-ID")} pesanan tersimpan di PostgreSQL GSP Apparel.`}
         action={
           <button className="primary-btn" onClick={() => navigate("add")}>
             <Icon name="plus" />
@@ -58,22 +47,27 @@ export function Dashboard({
             <h2>
               Rapikan Pesanan dengan AI <AiLabel />
             </h2>
-            <p>AI akan menyusun data pesanan, Anda tinjau dulu sebelum disimpan.</p>
+            <p>AI akan mengklasifikasi intent &amp; menyusun data pesanan, Anda tinjau dulu sebelum disimpan.</p>
           </div>
         </div>
         <textarea
           value={quickText}
           onChange={(event) => setQuickText(event.target.value)}
-          placeholder="Tempel pesan pesanan dari WhatsApp atau Excel di sini..."
+          placeholder="Tempel pesan pesanan dari WhatsApp atau CSV di sini..."
         />
         <div className="dashboard-ai-actions">
           <label>
             <Icon name="external" size={16} />
-            Unggah Excel/CSV
+            Unggah CSV/TXT
             <input
               type="file"
-              accept=".csv,.xls,.xlsx"
-              onChange={() => setQuickText("Data pesanan dari file Excel/CSV siap dirapikan.")}
+              accept=".csv,.txt,.tsv"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const content = await file.text();
+                setQuickText(content.slice(0, 4000));
+              }}
             />
           </label>
           <button className="primary-btn ai-button" onClick={() => onAi(quickText)}>
@@ -82,32 +76,15 @@ export function Dashboard({
           </button>
         </div>
       </section>
-      <div className="stats-grid">
-        <StatCard
-          label="Belum Dikerjakan"
-          value={orders.filter((o) => o.status === "Belum Dikerjakan").length}
-          icon="clock"
-          tone="blue"
-        />
-        <StatCard
-          label="Sedang Dikerjakan"
-          value={orders.filter((o) => o.status === "Sedang Dikerjakan").length}
-          icon="queue"
-          tone="amber"
-        />
-        <StatCard
-          label="Selesai"
-          value={orders.filter((o) => o.status === "Selesai").length}
-          icon="check"
-          tone="green"
-        />
-        <StatCard
-          label="Dikirim"
-          value={orders.filter((o) => o.status === "Dikirim").length}
-          icon="box"
-          tone="purple"
-        />
+
+      <div className="stats-grid stats-grid-5">
+        <StatCard label="Pengajuan" value={stats.pengajuan} icon="bell" tone="slate" />
+        <StatCard label="Diterima" value={stats.diterima} icon="clock" tone="blue" />
+        <StatCard label="Produksi" value={stats.produksi} icon="queue" tone="amber" />
+        <StatCard label="Selesai" value={stats.selesai} icon="check" tone="green" />
+        <StatCard label="Dikirim" value={stats.dikirim} icon="box" tone="purple" />
       </div>
+
       <div className="dashboard-insights">
         <button className="deadline-alert approaching" onClick={() => onFilter("Minggu ini")}>
           <span className="alert-icon">
@@ -117,7 +94,7 @@ export function Dashboard({
             <b>Mendekati tenggat</b>
             <small>H-3 atau kurang</small>
           </span>
-          <strong>{approaching} pesanan</strong>
+          <strong>{stats.approaching.toLocaleString("id-ID")} pesanan</strong>
           <Icon name="arrow" />
         </button>
         <button className="deadline-alert overdue" onClick={() => onFilter("Terlambat")}>
@@ -128,7 +105,7 @@ export function Dashboard({
             <b>Terlambat</b>
             <small>Perlu segera ditangani</small>
           </span>
-          <strong>{overdue} pesanan</strong>
+          <strong>{stats.overdue.toLocaleString("id-ID")} pesanan</strong>
           <Icon name="arrow" />
         </button>
         <div className="production-load card">
@@ -136,25 +113,27 @@ export function Dashboard({
             <Icon name="queue" />
           </span>
           <div>
-            <b>Beban Produksi Minggu Ini</b>
+            <b>Beban Produksi Aktif</b>
             <p>
-              <strong>{workingPcs} pcs</strong> sedang dikerjakan · {processes} proses bordir
+              <strong>{stats.workingPcs.toLocaleString("id-ID")} pcs</strong> sedang diproduksi ·{" "}
+              {stats.embroideryProcesses.toLocaleString("id-ID")} proses bordir
             </p>
           </div>
-          {processes > 5 && <em>Beban melebihi kapasitas mingguan</em>}
+          {stats.embroideryProcesses > 5 && <em>Beban melebihi kapasitas mingguan</em>}
         </div>
       </div>
+
       <section className="card table-card">
         <div className="card-heading">
           <div>
             <h2>Antrean Prioritas</h2>
-            <p>Pesanan yang perlu segera ditangani berdasarkan risiko.</p>
+            <p>5 pesanan aktif dengan skor risiko keterlambatan tertinggi.</p>
           </div>
           <button className="text-btn" onClick={() => navigate("queue")}>
             Lihat semua <Icon name="arrow" size={16} />
           </button>
         </div>
-        {priority.length ? (
+        {priorityOrders.length ? (
           <div className="table-wrap">
             <table>
               <thead>
@@ -168,7 +147,7 @@ export function Dashboard({
                 </tr>
               </thead>
               <tbody>
-                {priority.map((o) => (
+                {priorityOrders.map((o) => (
                   <tr key={o.id} onClick={() => navigate("detail", o.id)}>
                     <td>
                       <b>{o.customer}</b>

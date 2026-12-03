@@ -1,21 +1,23 @@
-import type { DetailRow, Page } from "@/lib/types";
+import type { DetailRow, Page, ProductItem } from "@/lib/types";
 import type { OrderFormValues } from "@/lib/order-form";
 import { PageTitle } from "@/components/ui/page-title";
 import { Icon } from "@/components/ui/icon";
 import { OrderForm } from "@/components/forms/order-form";
 
 export function AddOrderPage({
+  products,
   onSave,
   navigate,
 }: {
-  onSave: (d: OrderFormValues, details: DetailRow[]) => void;
+  products: ProductItem[];
+  onSave: (d: OrderFormValues, details: DetailRow[]) => Promise<unknown> | void;
   navigate: (p: Page) => void;
 }) {
   return (
     <>
       <PageTitle
         title="Tambah Pesanan"
-        subtitle="Masukkan data pesanan baru. Bagian rincian dan keuangan dapat dilengkapi nanti."
+        subtitle="Masukkan data pesanan baru. Skor risiko keterlambatan akan dihitung otomatis saat disimpan."
       />
       <section className="card form-card">
         <div className="manual-form-heading">
@@ -28,7 +30,7 @@ export function AddOrderPage({
           </div>
         </div>
         <div className="form-content">
-          <OrderForm onSave={onSave} onCancel={() => navigate("orders")} />
+          <OrderForm products={products} onSave={onSave} onCancel={() => navigate("orders")} />
         </div>
       </section>
     </>

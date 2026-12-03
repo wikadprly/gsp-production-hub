@@ -2,43 +2,60 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { daysUntil, DEMO_TODAY, initialHistory } from "@/lib/format";
-import { initialOrders } from "@/lib/mock-data";
 import type { OrderFormValues } from "@/lib/order-form";
-import type { DetailRow, FinanceData, Order, Page, Status } from "@/lib/types";
+import type {
+  AuthUser,
+  DetailRow,
+  Order,
+  Page,
+  PaymentStatusLabel,
+  ProductItem,
+  Status,
+} from "@/lib/types";
 
 type ToastState = { message: string; type: "success" | "error" };
 type OrderPreset = "Minggu ini" | "Terlambat" | null;
 
 type AppContextValue = {
-  orders: Order[];
+  user: AuthUser | null;
   loggedIn: boolean;
-  loading: boolean;
+  authChecking: boolean;
+  products: ProductItem[];
+  refreshKey: number;
   orderPreset: OrderPreset;
   aiDraft: string;
   guideOpen: boolean;
   deleteOrder: Order | null;
   toast: ToastState | null;
   navigate: (page: Page, id?: string) => void;
-  login: () => void;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
   notify: (message: string, type?: "success" | "error") => void;
-  statusChange: (id: string, status: Status) => void;
-  saveOrder: (data: OrderFormValues, details: DetailRow[], openDetail?: boolean) => void;
-  updateDetails: (id: string, details: DetailRow[]) => void;
-  updateFinance: (id: string, finance: FinanceData) => void;
+  triggerRefresh: () => void;
+  statusChange: (id: string, status: Status) => Promise<Order | null>;
+  saveOrder: (
+    data: OrderFormValues,
+    details: DetailRow[],
+    openDetail?: boolean,
+  ) => Promise<Order | null>;
+  updateDetails: (id: string, details: DetailRow[]) => Promise<Order | null>;
+  updateOrderMeta: (
+    id: string,
+    patch: { paymentStatus?: PaymentStatusLabel; remaining?: number; notes?: string; design?: string },
+  ) => Promise<Order | null>;
   setDeleteOrder: (order: Order | null) => void;
   setOrderPreset: (preset: OrderPreset) => void;
   setAiDraft: (draft: string) => void;
   openGuide: () => void;
   closeGuide: () => void;
-  confirmDelete: () => void;
+  confirmDelete: () => Promise<void>;
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -62,21 +79,73 @@ const PAGE_PATHS: Record<Page, string> = {
 export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [loggedIn, setLoggedIn] = useState(false);
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
   const [deleteOrder, setDeleteOrder] = useState<Order | null>(null);
   const [orderPreset, setOrderPreset] = useState<OrderPreset>(null);
   const [aiDraft, setAiDraft] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  const notify = (message: string, type: "success" | "error" = "success") =>
+  const loggedIn = Boolean(user);
+
+  const notify = useCallback((message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
+  }, []);
+
+  const triggerRefresh = useCallback(() => {
+    setRefreshKey((value) => value + 1);
+  }, []);
+
+  // Cek sesi aktif dari httpOnly cookie saat aplikasi pertama kali dibuka
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (active && res.ok) {
+          const data = (await res.json()) as { user: AuthUser | null };
+          setUser(data.user);
+        }
+      } catch {
+        // biarkan logged out
+      } finally {
+        if (active) setAuthChecking(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Muat master produk dari PostgreSQL saat admin login
+  useEffect(() => {
+    if (!user) {
+      setProducts([]);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/products", { cache: "no-store" });
+        if (active && res.ok) {
+          const data = (await res.json()) as { items: ProductItem[] };
+          setProducts(data.items);
+        }
+      } catch {
+        // fallback ke constants di OrderForm
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3000);
+    const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -84,109 +153,198 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [pathname]);
 
-  const navigate = (next: Page, id?: string) => {
-    if (next === "detail" && id) {
-      router.push(`/orders/${id}`);
-      return;
+  const navigate = useCallback(
+    (next: Page, id?: string) => {
+      if (next === "detail" && id) {
+        router.push(`/orders/${encodeURIComponent(id)}`);
+        return;
+      }
+      router.push(PAGE_PATHS[next] ?? "/");
+    },
+    [router],
+  );
+
+  const login = useCallback(async (email: string, password: string) => {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = (await res.json()) as { user?: AuthUser; error?: string };
+      if (!res.ok || !data.user) {
+        return { ok: false, error: data.error || "Login gagal. Periksa email dan kata sandi." };
+      }
+      setUser(data.user);
+      setRefreshKey((v) => v + 1);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Gagal terhubung ke server. Coba lagi." };
     }
-    router.push(PAGE_PATHS[next] ?? "/");
-  };
+  }, []);
 
-  const login = () => {
-    setLoggedIn(true);
-    setLoading(true);
-    setTimeout(() => setLoading(false), 850);
-  };
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setUser(null);
+      router.push("/");
+    }
+  }, [router]);
 
-  const logout = () => {
-    setLoggedIn(false);
-    router.push("/");
-  };
+  const statusChange = useCallback(
+    async (id: string, status: Status): Promise<Order | null> => {
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(id)}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        const data = (await res.json()) as { order?: Order; error?: string };
+        if (!res.ok || !data.order) {
+          notify(data.error || "Gagal memperbarui status pesanan.", "error");
+          return null;
+        }
+        setRefreshKey((v) => v + 1);
+        notify(`Status ${id} diperbarui ke ${status}`);
+        return data.order;
+      } catch {
+        notify("Gagal menghubungi server saat memperbarui status.", "error");
+        return null;
+      }
+    },
+    [notify],
+  );
 
-  const statusChange = (id: string, status: Status) => {
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === id
-          ? {
-              ...order,
-              status,
-              remaining: status === "Selesai" || status === "Dikirim" ? 0 : order.remaining,
-              history:
-                order.status === status
-                  ? order.history
-                  : [
-                      ...order.history,
-                      { from: order.status, to: status, at: new Date(DEMO_TODAY).toISOString() },
-                    ],
-            }
-          : order,
-      ),
-    );
-    notify("Status berhasil diperbarui");
-  };
+  const saveOrder = useCallback(
+    async (
+      form: OrderFormValues,
+      details: DetailRow[],
+      openDetail = false,
+    ): Promise<Order | null> => {
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customer: form.customer,
+            product: form.product,
+            quantity: Number(form.quantity),
+            received: form.received,
+            deadline: form.deadline,
+            design: form.design,
+            notes: form.notes,
+            unitPrice: Number(form.unitPrice || 0),
+            paymentStatus: form.paymentStatus,
+            estimatedDurationDays: form.estimatedDurationDays
+              ? Number(form.estimatedDurationDays)
+              : undefined,
+            aiParseLogId: form.aiParseLogId,
+            details,
+          }),
+        });
+        const data = (await res.json()) as { order?: Order; error?: string };
+        if (!res.ok || !data.order) {
+          notify(data.error || "Gagal menyimpan pesanan.", "error");
+          return null;
+        }
+        setRefreshKey((v) => v + 1);
+        notify(`Pesanan ${data.order.id} berhasil disimpan ke database`);
+        navigate(openDetail ? "detail" : "orders", openDetail ? data.order.id : undefined);
+        return data.order;
+      } catch {
+        notify("Gagal menghubungi server saat menyimpan pesanan.", "error");
+        return null;
+      }
+    },
+    [navigate, notify],
+  );
 
-  const saveOrder = (data: OrderFormValues, details: DetailRow[], openDetail = false) => {
-    const newId = `GSP-${1040 + orders.length + 1}`;
-    const order: Order = {
-      id: newId,
-      customer: data.customer,
-      product: data.product,
-      quantity: Number(data.quantity),
-      remaining: Number(data.quantity),
-      received: data.received,
-      deadline: data.deadline,
-      status: "Belum Dikerjakan",
-      risk:
-        daysUntil(data.deadline) < 7
-          ? "Tinggi"
-          : daysUntil(data.deadline) < 14
-            ? "Sedang"
-            : "Rendah",
-      design: data.design || "#",
-      notes: data.notes,
-      details,
-      history: initialHistory(data.received),
-      finance: {
-        pricePerItem: Number(data.pricePerItem || 0),
-        materialCost: Number(data.materialCost || 0),
-        sewingCost: Number(data.sewingCost || 0),
-        decorationCost: Number(data.decorationCost || 0),
-        accessoriesCost: Number(data.accessoriesCost || 0),
-        packingCost: Number(data.packingCost || 0),
-        otherCost: Number(data.otherCost || 0),
-        downPayment: Number(data.downPayment || 0),
-        paid: Number(data.downPayment || 0),
+  const updateDetails = useCallback(
+    async (id: string, details: DetailRow[]): Promise<Order | null> => {
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(id)}/items`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ details }),
+        });
+        const data = (await res.json()) as { order?: Order; error?: string };
+        if (!res.ok || !data.order) {
+          notify(data.error || "Gagal menyimpan rincian pesanan.", "error");
+          return null;
+        }
+        setRefreshKey((v) => v + 1);
+        notify("Rincian per orang berhasil disimpan");
+        return data.order;
+      } catch {
+        notify("Gagal menghubungi server saat menyimpan rincian.", "error");
+        return null;
+      }
+    },
+    [notify],
+  );
+
+  const updateOrderMeta = useCallback(
+    async (
+      id: string,
+      patch: {
+        paymentStatus?: PaymentStatusLabel;
+        remaining?: number;
+        notes?: string;
+        design?: string;
       },
-    };
-    setOrders((current) => [order, ...current]);
-    notify("Pesanan berhasil disimpan");
-    navigate(openDetail ? "detail" : "orders", openDetail ? newId : undefined);
-  };
+    ): Promise<Order | null> => {
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        const data = (await res.json()) as { order?: Order; error?: string };
+        if (!res.ok || !data.order) {
+          notify(data.error || "Gagal memperbarui data pesanan.", "error");
+          return null;
+        }
+        setRefreshKey((v) => v + 1);
+        notify("Data pesanan berhasil diperbarui");
+        return data.order;
+      } catch {
+        notify("Gagal menghubungi server saat memperbarui pesanan.", "error");
+        return null;
+      }
+    },
+    [notify],
+  );
 
-  const updateDetails = (id: string, details: DetailRow[]) => {
-    setOrders((current) =>
-      current.map((order) => (order.id === id ? { ...order, details } : order)),
-    );
-  };
-
-  const updateFinance = (id: string, finance: FinanceData) => {
-    setOrders((current) =>
-      current.map((order) => (order.id === id ? { ...order, finance } : order)),
-    );
-  };
-
-  const confirmDelete = () => {
+  const confirmDelete = useCallback(async () => {
     if (!deleteOrder) return;
-    setOrders((current) => current.filter((order) => order.id !== deleteOrder.id));
-    setDeleteOrder(null);
-    notify("Pesanan berhasil dihapus");
-    navigate("orders");
-  };
+    const targetId = deleteOrder.id;
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        notify(data.error || "Gagal menghapus pesanan.", "error");
+        return;
+      }
+      setDeleteOrder(null);
+      setRefreshKey((v) => v + 1);
+      notify(`Pesanan ${targetId} berhasil dihapus`);
+      if (pathname.startsWith("/orders/")) {
+        navigate("orders");
+      }
+    } catch {
+      notify("Gagal menghubungi server saat menghapus pesanan.", "error");
+    }
+  }, [deleteOrder, navigate, notify, pathname]);
 
   const value: AppContextValue = {
-    orders,
+    user,
     loggedIn,
-    loading,
+    authChecking,
+    products,
+    refreshKey,
     orderPreset,
     aiDraft,
     guideOpen,
@@ -196,10 +354,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     login,
     logout,
     notify,
+    triggerRefresh,
     statusChange,
     saveOrder,
     updateDetails,
-    updateFinance,
+    updateOrderMeta,
     setDeleteOrder,
     setOrderPreset,
     setAiDraft,

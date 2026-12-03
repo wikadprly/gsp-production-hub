@@ -1,7 +1,7 @@
-import type { Status } from "@/lib/types";
+import type { PaymentStatusLabel, Status } from "@/lib/types";
 
 export const PRODUCTS = [
-  "Kemeja PDH",
+  "Kemeja PDH Organisasi",
   "Jaket Angkatan",
   "Vest",
   "Kaos",
@@ -10,4 +10,7 @@ export const PRODUCTS = [
   "Plakat",
   "Pin",
 ];
-export const STATUSES: Status[] = ["Belum Dikerjakan", "Sedang Dikerjakan", "Selesai", "Dikirim"];
+
+export const STATUSES: Status[] = ["Pengajuan", "Diterima", "Produksi", "Selesai", "Dikirim"];
+
+export const PAYMENT_STATUSES: PaymentStatusLabel[] = ["Belum Bayar", "DP", "Lunas"];

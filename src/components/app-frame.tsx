@@ -24,7 +24,9 @@ function pageFromPath(pathname: string): Page {
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const {
+    user,
     loggedIn,
+    authChecking,
     login,
     logout,
     navigate,
@@ -37,6 +39,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
     toast,
   } = useApp();
 
+  if (authChecking) {
+    return (
+      <main className="login-page">
+        <section className="login-card" style={{ textAlign: "center", padding: "48px 32px" }}>
+          <span className="spinner" style={{ margin: "0 auto 14px" }} />
+          <p style={{ color: "#64748b", fontSize: "13px" }}>Memeriksa sesi admin...</p>
+        </section>
+      </main>
+    );
+  }
+
   if (!loggedIn) return <Login onLogin={login} />;
 
   const page = pageFromPath(pathname);
@@ -45,7 +58,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <div className="app-shell">
       <Sidebar page={page} navigate={navigate} onGuide={openGuide} onLogout={logout} />
       <div className="main-area">
-        <Header onGuide={openGuide} />
+        <Header user={user} onGuide={openGuide} />
         <main className="content">{children}</main>
       </div>
       <MobileNav page={page} navigate={navigate} />

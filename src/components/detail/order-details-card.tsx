@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { DetailRow, Order } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 import { DetailsEditor } from "@/components/forms/details-editor";
@@ -10,10 +10,34 @@ export function OrderDetailsCard({
   notify,
 }: {
   order: Order;
-  onDetails: (id: string, details: DetailRow[]) => void;
-  notify: (message: string) => void;
+  onDetails: (id: string, details: DetailRow[]) => Promise<unknown>;
+  notify: (message: string, type?: "success" | "error") => void;
 }) {
   const [pasteNames, setPasteNames] = useState(false);
+  const [rows, setRows] = useState<DetailRow[]>(order.details);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setRows(order.details);
+    setDirty(false);
+  }, [order.id, order.details]);
+
+  const handleSave = async () => {
+    const emptyNameIndex = rows.findIndex((r) => !r.name.trim());
+    if (emptyNameIndex !== -1) {
+      notify(`Nama penerima pada baris ${emptyNameIndex + 1} wajib diisi.`, "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onDetails(order.id, rows);
+      setDirty(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section className="card detail-card order-details-card">
       <div className="card-heading detail-card-heading">
@@ -21,20 +45,37 @@ export function OrderDetailsCard({
           <h2>Rincian Pesanan</h2>
           <p>Daftar ukuran dan personalisasi untuk tim potong, jahit, dan bordir.</p>
         </div>
-        <button
-          className="secondary-btn"
-          onClick={() => {
-            window.print();
-            notify("Rincian siap dicetak atau disimpan sebagai PDF");
-          }}
-        >
-          <Icon name="external" />
-          Unduh/Cetak Rincian
-        </button>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {dirty && (
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              <Icon name="check" />
+              {saving ? "Menyimpan..." : "Simpan Rincian"}
+            </button>
+          )}
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => {
+              window.print();
+              notify("Rincian siap dicetak atau disimpan sebagai PDF");
+            }}
+          >
+            <Icon name="external" />
+            Unduh/Cetak Rincian
+          </button>
+        </div>
       </div>
       <DetailsEditor
-        rows={order.details}
-        onChange={(details) => onDetails(order.id, details)}
+        rows={rows}
+        onChange={(nextRows) => {
+          setRows(nextRows);
+          setDirty(true);
+        }}
         total={order.quantity}
         onAiPaste={() => setPasteNames(true)}
       />
@@ -42,9 +83,10 @@ export function OrderDetailsCard({
         <PasteNamesModal
           onClose={() => setPasteNames(false)}
           onApply={(newRows) => {
-            onDetails(order.id, [...order.details, ...newRows]);
+            setRows((current) => [...current, ...newRows]);
+            setDirty(true);
             setPasteNames(false);
-            notify("Daftar nama berhasil diubah menjadi baris");
+            notify("Daftar nama ditambahkan. Klik Simpan Rincian untuk menyimpan ke database.");
           }}
         />
       )}

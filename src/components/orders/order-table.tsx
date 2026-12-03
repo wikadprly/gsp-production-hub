@@ -38,20 +38,23 @@ export function OrderTable({
               </td>
               <td>
                 <b>{o.customer}</b>
+                <small style={{ display: "block", color: "#64748b", fontSize: "10px" }}>
+                  {o.paymentStatus}
+                </small>
               </td>
               <td>{o.product}</td>
               <td>
                 <b>{o.quantity} pcs</b>
                 <ProgressBar completed={o.quantity - o.remaining} total={o.quantity} />
-                {o.details.length === o.quantity ? (
+                {o.detailsCount >= o.quantity ? (
                   <small className="detail-complete">
-                    Rincian {o.details.length}/{o.quantity}
+                    Rincian {o.detailsCount}/{o.quantity}
                   </small>
                 ) : (
                   <small className="detail-incomplete">
-                    {o.details.length
-                      ? `Rincian ${o.details.length}/${o.quantity}`
-                      : "Rincian belum lengkap"}
+                    {o.detailsCount
+                      ? `Rincian ${o.detailsCount}/${o.quantity}`
+                      : "Rincian belum diisi"}
                   </small>
                 )}
               </td>
@@ -66,7 +69,7 @@ export function OrderTable({
                 {["Selesai", "Dikirim"].includes(o.status) ? (
                   <span className="no-risk">-</span>
                 ) : (
-                  <RiskBadge risk={o.risk} />
+                  <RiskBadge risk={o.risk} score={o.riskScore} />
                 )}
               </td>
               <td onClick={(e) => e.stopPropagation()}>

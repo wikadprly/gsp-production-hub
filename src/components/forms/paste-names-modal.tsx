@@ -12,47 +12,31 @@ export function PasteNamesModal({
 }) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
-  const process = () => {
+  const [error, setError] = useState("");
+
+  const process = async () => {
     if (!text.trim()) return;
     setLoading(true);
-    setTimeout(() => {
-      onApply([
-        {
-          id: `ai-${Date.now()}-1`,
-          name: "Lia",
-          size: "M",
-          sleeve: "Pendek",
-          nameTag: "",
-          logo: "Dada kiri",
-          extra: "",
-          notes: "",
-          uncertain: false,
-        },
-        {
-          id: `ai-${Date.now()}-2`,
-          name: "Ira",
-          size: "XL",
-          sleeve: "Panjang",
-          nameTag: "",
-          logo: "Tanpa logo",
-          extra: "",
-          notes: "Lokasi logo belum disebutkan",
-          uncertain: true,
-        },
-        {
-          id: `ai-${Date.now()}-3`,
-          name: "Dimas",
-          size: "L",
-          sleeve: "Pendek",
-          nameTag: "DIMAS",
-          logo: "Dada kiri",
-          extra: "Pin",
-          notes: "",
-          uncertain: false,
-        },
-      ]);
-    }, 900);
+    setError("");
+    try {
+      const res = await fetch("/api/ai/parse-names", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const data = (await res.json()) as { rows?: DetailRow[]; error?: string };
+      if (!res.ok || !data.rows?.length) {
+        setError(data.error || "Belum ada baris nama yang dikenali.");
+        return;
+      }
+      onApply(data.rows);
+    } catch {
+      setError("Gagal menghubungi server untuk memproses daftar nama.");
+    } finally {
+      setLoading(false);
+    }
   };
+
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div
@@ -77,21 +61,35 @@ export function PasteNamesModal({
             <p>Kolom yang kurang yakin akan diberi tanda kuning.</p>
           </div>
         </div>
+        {error && (
+          <div className="login-error" style={{ marginBottom: "12px" }}>
+            <span>!</span>
+            {error}
+          </div>
+        )}
         <Field label="Daftar nama">
           <textarea
             rows={8}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setError("");
+            }}
             placeholder={
-              "Contoh:\n1. Lia M pendek\n2. Ira XL panjang\n3. Dimas L pendek, name tag DIMAS"
+              "Contoh:\n1. Lia Prameswari M pendek\n2. Ira Anindita XL panjang\n3. Dimas Pratama L pendek, name tag DIMAS"
             }
           />
         </Field>
         <div className="form-actions">
-          <button className="secondary-btn" onClick={onClose}>
+          <button type="button" className="secondary-btn" onClick={onClose} disabled={loading}>
             Batal
           </button>
-          <button className="primary-btn" onClick={process} disabled={!text.trim() || loading}>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={process}
+            disabled={!text.trim() || loading}
+          >
             {loading ? <span className="mini-spinner" /> : <Icon name="spark" />}
             {loading ? "AI sedang membaca..." : "Ubah Menjadi Baris"}
           </button>

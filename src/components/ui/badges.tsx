@@ -3,11 +3,12 @@ import { daysUntil } from "@/lib/format";
 import type { Order, Risk, Status } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 
-export function RiskBadge({ risk }: { risk: Risk }) {
+export function RiskBadge({ risk, score }: { risk: Risk; score?: number }) {
   return (
     <span className={`badge risk-${risk.toLowerCase()}`}>
       <span className="badge-dot" />
       {risk}
+      {typeof score === "number" ? ` (${score})` : ""}
     </span>
   );
 }
@@ -20,7 +21,7 @@ export function RiskWithReason({ order }: { order: Order }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="risk-explain">
-      <RiskBadge risk={order.risk} />
+      <RiskBadge risk={order.risk} score={order.riskScore} />
       <button
         onClick={(event) => {
           event.stopPropagation();
@@ -32,15 +33,16 @@ export function RiskWithReason({ order }: { order: Order }) {
       {open && (
         <div className="risk-popover" onClick={(event) => event.stopPropagation()}>
           <span>
-            <Icon name="spark" size={15} /> Dihitung oleh model
+            <Icon name="spark" size={15} /> Skor {order.riskScore}/100
           </span>
-          <b>Alasan skor {order.risk.toLowerCase()}</b>
+          <b>Alasan risiko {order.risk.toLowerCase()}</b>
           <p>
-            Tenggat{" "}
-            {daysUntil(order.deadline) < 0
-              ? `terlewati ${Math.abs(daysUntil(order.deadline))} hari`
-              : `${daysUntil(order.deadline)} hari lagi`}
-            , sisa {order.remaining} pcs, kapasitas bordir 12 pcs per proses.
+            {order.riskReason ||
+              `Tenggat ${
+                daysUntil(order.deadline) < 0
+                  ? `terlewati ${Math.abs(daysUntil(order.deadline))} hari`
+                  : `${daysUntil(order.deadline)} hari lagi`
+              }, sisa ${order.remaining} pcs, estimasi sisa pengerjaan ${order.estimatedRemainingDays} hari.`}
           </p>
         </div>
       )}
@@ -50,13 +52,15 @@ export function RiskWithReason({ order }: { order: Order }) {
 
 export function StatusBadge({ status }: { status: Status }) {
   const key =
-    status === "Belum Dikerjakan"
-      ? "new"
-      : status === "Sedang Dikerjakan"
-        ? "progress"
-        : status === "Selesai"
-          ? "done"
-          : "sent";
+    status === "Pengajuan"
+      ? "pending"
+      : status === "Diterima"
+        ? "new"
+        : status === "Produksi"
+          ? "progress"
+          : status === "Selesai"
+            ? "done"
+            : "sent";
   return <span className={`status-badge status-${key}`}>{status}</span>;
 }
 

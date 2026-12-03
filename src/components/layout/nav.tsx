@@ -1,4 +1,4 @@
-import type { Page } from "@/lib/types";
+import type { AuthUser, Page } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 import { AiLabel } from "@/components/ui/badges";
 
@@ -17,7 +17,6 @@ export function Sidebar({
     ["dashboard", "grid", "Dashboard"],
     ["orders", "box", "Pesanan"],
     ["queue", "queue", "Antrean"],
-    ["finance", "money", "Keuangan"],
     ["add", "plus", "Tambah Pesanan"],
     ["ai", "spark", "Rapikan dengan AI"],
   ] as [Page, string, string][];
@@ -57,8 +56,8 @@ export function MobileNav({ page, navigate }: { page: Page; navigate: (p: Page) 
   const nav = [
     ["dashboard", "grid", "Beranda"],
     ["orders", "box", "Pesanan"],
-    ["finance", "money", "Keuangan"],
     ["add", "plus", "Tambah"],
+    ["ai", "spark", "AI"],
     ["queue", "queue", "Antrean"],
   ] as [Page, string, string][];
   return (
@@ -73,7 +72,12 @@ export function MobileNav({ page, navigate }: { page: Page; navigate: (p: Page) 
   );
 }
 
-export function Header({ onGuide }: { onGuide: () => void }) {
+export function Header({ user, onGuide }: { user?: AuthUser | null; onGuide: () => void }) {
+  const initials = (user?.name || "GA")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
   return (
     <header className="topbar">
       <div>
@@ -84,10 +88,10 @@ export function Header({ onGuide }: { onGuide: () => void }) {
         <button className="icon-button" onClick={onGuide} aria-label="Buka panduan">
           <Icon name="help" />
         </button>
-        <div className="avatar">GA</div>
+        <div className="avatar">{initials || "GA"}</div>
         <div className="admin-name">
-          <b>Admin GSP</b>
-          <span>Administrator</span>
+          <b>{user?.name || "Admin GSP"}</b>
+          <span>{user?.email || "Administrator"}</span>
         </div>
       </div>
     </header>

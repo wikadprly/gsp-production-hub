@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { formatCurrency } from "@/lib/format";
-import { PRODUCTS } from "@/lib/constants";
-import type { DetailRow } from "@/lib/types";
+import { PAYMENT_STATUSES, PRODUCTS } from "@/lib/constants";
+import type { DetailRow, PaymentStatusLabel, ProductItem } from "@/lib/types";
 import { blankOrderForm, type OrderFormValues } from "@/lib/order-form";
 import { Icon } from "@/components/ui/icon";
 import { Field } from "@/components/ui/field";
@@ -11,6 +11,7 @@ import { PasteNamesModal } from "@/components/forms/paste-names-modal";
 export function OrderForm({
   initial,
   initialDetails = [],
+  products,
   autoQuantity = false,
   requireReview = false,
   onSave,
@@ -18,21 +19,32 @@ export function OrderForm({
 }: {
   initial?: Partial<OrderFormValues>;
   initialDetails?: DetailRow[];
+  products?: ProductItem[];
   autoQuantity?: boolean;
   requireReview?: boolean;
-  onSave: (data: OrderFormValues, details: DetailRow[]) => void;
+  onSave: (data: OrderFormValues, details: DetailRow[]) => Promise<unknown> | void;
   onCancel: () => void;
 }) {
   const [data, setData] = useState<OrderFormValues>({ ...blankOrderForm(), ...initial });
   const [details, setDetails] = useState<DetailRow[]>(initialDetails);
   const [pasteNames, setPasteNames] = useState(false);
   const [reviewed, setReviewed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const update = (key: keyof OrderFormValues, value: string) => setData((v) => ({ ...v, [key]: value }));
+
+  const productOptions =
+    products && products.length > 0 ? products.map((p) => p.name) : PRODUCTS;
+
+  const update = (key: keyof OrderFormValues, value: string) =>
+    setData((v) => ({ ...v, [key]: value }));
+
   useEffect(() => {
-    if (autoQuantity) setData((value) => ({ ...value, quantity: String(details.length) }));
+    if (autoQuantity && details.length > 0) {
+      setData((value) => ({ ...value, quantity: String(details.length) }));
+    }
   }, [details.length, autoQuantity]);
-  const submit = (e: FormEvent) => {
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: Record<string, string> = {};
     if (!data.customer.trim()) next.customer = "Nama pemesan wajib diisi.";
@@ -41,10 +53,18 @@ export function OrderForm({
     if (!data.received) next.received = "Tanggal masuk wajib diisi.";
     if (!data.deadline) next.deadline = "Tenggat wajib diisi.";
     if (data.deadline && data.received && data.deadline < data.received)
-      next.deadline = "Tenggat harus setelah tanggal masuk.";
+      next.deadline = "Tenggat harus sama dengan atau setelah tanggal masuk.";
     setErrors(next);
-    if (!Object.keys(next).length) onSave(data, details);
+    if (Object.keys(next).length) return;
+
+    setSubmitting(true);
+    try {
+      await onSave(data, details);
+    } finally {
+      setSubmitting(false);
+    }
   };
+
   return (
     <form onSubmit={submit}>
       <div className="form-grid">
@@ -52,14 +72,21 @@ export function OrderForm({
           <input
             placeholder="Contoh: HMJ Manajemen"
             value={data.customer}
+            disabled={submitting}
             onChange={(e) => update("customer", e.target.value)}
           />
         </Field>
         <Field label="Produk" error={errors.product}>
-          <select value={data.product} onChange={(e) => update("product", e.target.value)}>
+          <select
+            value={data.product}
+            disabled={submitting}
+            onChange={(e) => update("product", e.target.value)}
+          >
             <option value="">Pilih produk</option>
-            {PRODUCTS.map((p) => (
-              <option key={p}>{p}</option>
+            {productOptions.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
             ))}
           </select>
         </Field>
@@ -69,6 +96,7 @@ export function OrderForm({
             min="1"
             placeholder="0"
             value={data.quantity}
+            disabled={submitting}
             onChange={(e) => update("quantity", e.target.value)}
           />
         </Field>
@@ -76,6 +104,7 @@ export function OrderForm({
           <input
             type="date"
             value={data.received}
+            disabled={submitting}
             onChange={(e) => update("received", e.target.value)}
           />
         </Field>
@@ -83,7 +112,45 @@ export function OrderForm({
           <input
             type="date"
             value={data.deadline}
+            disabled={submitting}
             onChange={(e) => update("deadline", e.target.value)}
+          />
+        </Field>
+        <Field label="Harga per pcs (Rp)" hint="Opsional. Sesuai kesepakatan dengan pemesan.">
+          <input
+            type="number"
+            min="0"
+            placeholder="Contoh: 135000"
+            value={data.unitPrice}
+            disabled={submitting}
+            onChange={(e) => update("unitPrice", e.target.value)}
+          />
+        </Field>
+        <Field label="Status pembayaran">
+          <select
+            value={data.paymentStatus}
+            disabled={submitting}
+            onChange={(e) => update("paymentStatus", e.target.value as PaymentStatusLabel)}
+          >
+            {PAYMENT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Estimasi durasi (hari)"
+          hint="Opsional. Kosongkan untuk dihitung otomatis berdasarkan jenis produk & jumlah."
+        >
+          <input
+            type="number"
+            min="1"
+            max="365"
+            placeholder="Otomatis"
+            value={data.estimatedDurationDays}
+            disabled={submitting}
+            onChange={(e) => update("estimatedDurationDays", e.target.value)}
           />
         </Field>
         <Field label="Tautan desain Google Drive" hint="Pastikan akses tautan sudah dibuka.">
@@ -91,6 +158,7 @@ export function OrderForm({
             type="url"
             placeholder="https://drive.google.com/..."
             value={data.design}
+            disabled={submitting}
             onChange={(e) => update("design", e.target.value)}
           />
         </Field>
@@ -98,118 +166,27 @@ export function OrderForm({
           <Field label="Catatan">
             <textarea
               rows={4}
-              placeholder="Warna, ukuran, detail bordir, atau catatan lain..."
+              placeholder="Warna, bahan, ukuran, detail bordir, atau catatan lain..."
               value={data.notes}
+              disabled={submitting}
               onChange={(e) => update("notes", e.target.value)}
             />
           </Field>
         </div>
       </div>
-      <div className="form-finance-section">
-        <div className="section-label">
-          <div>
-            <h3>Harga & Biaya</h3>
-            <p>Opsional. Isi untuk menghitung omzet, HPP, dan laba kotor pesanan.</p>
-          </div>
+
+      {!!Number(data.unitPrice) && !!Number(data.quantity) && (
+        <div className="finance-live-summary" style={{ marginBottom: "20px" }}>
+          <span>
+            Estimasi nilai pesanan{" "}
+            <b>{formatCurrency(Number(data.unitPrice) * Number(data.quantity))}</b>
+          </span>
+          <span>
+            Status pembayaran <b>{data.paymentStatus}</b>
+          </span>
         </div>
-        <div className="finance-form-grid">
-          <Field label="Harga deal per pcs">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.pricePerItem}
-              onChange={(e) => update("pricePerItem", e.target.value)}
-            />
-          </Field>
-          <Field label="Bahan kain">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.materialCost}
-              onChange={(e) => update("materialCost", e.target.value)}
-            />
-          </Field>
-          <Field label="Jahit">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.sewingCost}
-              onChange={(e) => update("sewingCost", e.target.value)}
-            />
-          </Field>
-          <Field label="Bordir / sablon">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.decorationCost}
-              onChange={(e) => update("decorationCost", e.target.value)}
-            />
-          </Field>
-          <Field label="Aksesori">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.accessoriesCost}
-              onChange={(e) => update("accessoriesCost", e.target.value)}
-            />
-          </Field>
-          <Field label="Packing">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.packingCost}
-              onChange={(e) => update("packingCost", e.target.value)}
-            />
-          </Field>
-          <Field label="Biaya lain-lain">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.otherCost}
-              onChange={(e) => update("otherCost", e.target.value)}
-            />
-          </Field>
-          <Field label="DP diterima">
-            <input
-              type="number"
-              min="0"
-              placeholder="Rp 0"
-              value={data.downPayment}
-              onChange={(e) => update("downPayment", e.target.value)}
-            />
-          </Field>
-        </div>
-        {!!Number(data.pricePerItem) && (
-          <div className="finance-live-summary">
-            <span>
-              Estimasi omzet{" "}
-              <b>{formatCurrency(Number(data.pricePerItem) * Number(data.quantity || 0))}</b>
-            </span>
-            <span>
-              Estimasi HPP{" "}
-              <b>
-                {formatCurrency(
-                  [
-                    "materialCost",
-                    "sewingCost",
-                    "decorationCost",
-                    "accessoriesCost",
-                    "packingCost",
-                    "otherCost",
-                  ].reduce((sum, key) => sum + Number(data[key as keyof OrderFormValues] || 0), 0),
-                )}
-              </b>
-            </span>
-          </div>
-        )}
-      </div>
+      )}
+
       <div className="form-details-section">
         <div className="section-label">
           <div>
@@ -224,6 +201,7 @@ export function OrderForm({
           onAiPaste={() => setPasteNames(true)}
         />
       </div>
+
       <div className="form-actions">
         {requireReview && (
           <label className="review-confirm">
@@ -235,14 +213,19 @@ export function OrderForm({
             Saya sudah memeriksa seluruh hasil AI
           </label>
         )}
-        <button type="button" className="secondary-btn" onClick={onCancel}>
+        <button type="button" className="secondary-btn" onClick={onCancel} disabled={submitting}>
           Batal
         </button>
-        <button className="primary-btn" type="submit" disabled={requireReview && !reviewed}>
+        <button
+          className="primary-btn"
+          type="submit"
+          disabled={submitting || (requireReview && !reviewed)}
+        >
           <Icon name="check" />
-          Simpan Pesanan
+          {submitting ? "Menyimpan..." : "Simpan Pesanan"}
         </button>
       </div>
+
       {pasteNames && (
         <PasteNamesModal
           onClose={() => setPasteNames(false)}

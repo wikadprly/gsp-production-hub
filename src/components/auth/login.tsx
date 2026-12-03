@@ -1,16 +1,31 @@
 import { useState, type FormEvent } from "react";
 import { Field } from "@/components/ui/field";
 
-export function Login({ onLogin }: { onLogin: () => void }) {
+export function Login({
+  onLogin,
+}: {
+  onLogin: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const submit = (e: FormEvent) => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (email !== "admin@gspapparel.id" || password !== "admin123")
-      setError("Email atau kata sandi salah. Periksa kembali data Anda.");
-    else onLogin();
+    if (!email.trim() || !password) {
+      setError("Email dan kata sandi wajib diisi.");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    const result = await onLogin(email.trim(), password);
+    if (!result.ok) {
+      setError(result.error || "Email atau kata sandi salah. Periksa kembali data Anda.");
+      setSubmitting(false);
+    }
   };
+
   return (
     <main className="login-page">
       <div className="login-decoration one" />
@@ -38,6 +53,7 @@ export function Login({ onLogin }: { onLogin: () => void }) {
               autoComplete="email"
               placeholder="nama@email.com"
               value={email}
+              disabled={submitting}
               onChange={(e) => {
                 setEmail(e.target.value);
                 setError("");
@@ -50,14 +66,15 @@ export function Login({ onLogin }: { onLogin: () => void }) {
               autoComplete="current-password"
               placeholder="Masukkan kata sandi"
               value={password}
+              disabled={submitting}
               onChange={(e) => {
                 setPassword(e.target.value);
                 setError("");
               }}
             />
           </Field>
-          <button className="primary-btn login-btn">
-            Masuk <span>→</span>
+          <button className="primary-btn login-btn" disabled={submitting}>
+            {submitting ? "Memverifikasi..." : "Masuk"} <span>→</span>
           </button>
         </form>
         <div className="demo-hint">
