@@ -1,0 +1,155 @@
+# Kontrak API & Format Data — GSP Apparel Production Hub
+
+Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
+1. **Tim Full-Stack Web** (Frontend Vite + Axios <-> Backend Express `/api/v1`)
+2. **Tim Gen AI Engineer** (Backend Express <-> Layanan FastAPI Gen AI)
+3. **Tim Data Science Specialist** (Backend Express <-> Layanan FastAPI Data Science)
+
+> Spesifikasi mesin juga tersedia secara live pada endpoint `GET /api/v1/docs` (OpenAPI 3.0 JSON).
+
+---
+
+## 1. Konvensi Umum Express REST API (`/api/v1`)
+
+- **Base URL lokal:** `http://localhost:4000/api/v1`
+- **Content-Type:** `application/json`
+- **Autentikasi:** `httpOnly` cookie (`gsp_session`) **dan/atau** header `Authorization: Bearer <token>` (mendukung deployment cross-origin Netlify/Cloudflare Pages <-> Render).
+- **Validasi Input:** Seluruh body dan query divalidasi di Backend menggunakan **Joi**.
+- **Format Error Standar:**
+  ```json
+  {
+    "success": false,
+    "error": "Pesan kesalahan yang jelas dalam Bahasa Indonesia.",
+    "code": "VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | AI_SERVICE_UNAVAILABLE | DS_SERVICE_UNAVAILABLE | DATABASE_UNAVAILABLE | INTERNAL_SERVER_ERROR",
+    "details": [{ "path": "quantity", "message": "Jumlah minimal 1 pcs." }]
+  }
+  ```
+
+---
+
+## 2. Kontrak Frontend <-> Express Backend
+
+### 2.1 Health & Docs
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| `GET` | `/api/v1/health` | Status backend, koneksi PostgreSQL, serta konfigurasi layanan Gen AI & DS |
+| `GET` | `/api/v1/docs` | Spesifikasi OpenAPI 3.0 JSON |
+
+### 2.2 Autentikasi Admin
+| Method | Endpoint | Request Body (Joi) | Response `200` |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/login` | `{ "email": "admin@gspapparel.id", "password": "..." }` | `{ "success": true, "user": { id, name, email, role }, "token": "..." }` |
+| `POST` | `/api/v1/auth/logout` | — | `{ "success": true, "ok": true }` |
+| `GET` | `/api/v1/auth/me` | — | `{ "success": true, "user": { ... } \| null }` |
+
+### 2.3 Master Produk, Dashboard, & Antrean Prioritas
+| Method | Endpoint | Query (Joi) | Response `200` |
+|---|---|---|---|
+| `GET` | `/api/v1/products` | — | `{ "success": true, "items": ProductItem[] }` |
+| `GET` | `/api/v1/dashboard` | — | `{ stats, priorityOrders, intentSummary, dsInsights }` |
+| `GET` | `/api/v1/queue` | `limit` (5–100, default 40) | `{ items, summary, recommendations }` |
+
+### 2.4 Manajemen Pesanan (CRUD + Status + Rincian + Evaluasi Risiko)
+| Method | Endpoint | Payload / Query | Response |
+|---|---|---|---|
+| `GET` | `/api/v1/orders` | `q`, `status`, `deadline`, `sort`, `page`, `pageSize` | `200 { items, total, page, pageSize, totalPages }` |
+| `POST` | `/api/v1/orders` | `{ customer, product, quantity, received, deadline, unitPrice?, paymentStatus?, design?, notes?, aiParseLogId?, details? }` | `201 { success, order, riskService }` |
+| `GET` | `/api/v1/orders/:id` | Path `id` = `orderCode` (mis. `GSP-0001`) atau cuid | `200 { success, order }` (termasuk `details`, `history`, `riskHistory`) |
+| `PATCH` | `/api/v1/orders/:id` | `{ paymentStatus?, remaining?, unitPrice?, design?, notes? }` | `200 { success, order }` |
+| `DELETE` | `/api/v1/orders/:id` | — | `200 { success, ok: true, id }` |
+| `PATCH` | `/api/v1/orders/:id/status` | `{ status: "Pengajuan"\|"Diterima"\|"Produksi"\|"Selesai"\|"Dikirim", note? }` | `200 { success, order, riskService }` |
+| `PUT` | `/api/v1/orders/:id/items` | `{ details: DetailRow[] }` | `200 { success, order }` |
+| `POST` | `/api/v1/orders/:id/risk/reassess` | — | `200 { success, order, riskService }` |
+
+### 2.5 Layanan Gen AI (Hanya Melalui Backend!)
+| Method | Endpoint | Payload / Query | Response |
+|---|---|---|---|
+| `POST` | `/api/v1/ai/parse` | `{ text: string (min 5), sourceChannel?: "WHATSAPP"\|"INSTAGRAM"\|"OFFLINE"\|"EXCEL" }` | `200 AiParseResponse` (otomatis menyimpan catatan ke tabel `ai_parse_logs`) |
+| `POST` | `/api/v1/ai/parse-names` | `{ text: string (min 3) }` | `200 { success: true, rows: DetailRow[] }` |
+| `GET` | `/api/v1/ai/logs` | `intent?`, `status?`, `page`, `pageSize` | `200 { success: true, items: AiLogItem[], total, page, pageSize, totalPages }` |
+| `GET` | `/api/v1/ai/logs/:id` | Path `id` | `200 { success: true, log: AiLogItem }` |
+
+---
+
+## 3. Kontrak Backend Express <-> Tim Gen AI (FastAPI)
+
+Konfigurasi env di backend: `AI_SERVICE_URL=https://<genai-service-host>`
+
+### `POST {AI_SERVICE_URL}/parse-order`
+**Request (dikirim oleh Backend via Axios, timeout 8000ms):**
+```json
+{
+  "text": "Selamat sore Kak, mau pesan Kemeja PDH Organisasi 40 pcs atas nama HMJ Manajemen deadline 20 Desember 2026. Bordir logo dada kiri."
+}
+```
+
+**Response `200 OK`:**
+```json
+{
+  "intent": "PEMESANAN",
+  "intent_confidence": 0.94,
+  "model_name": "gemini-2.0-flash",
+  "customer": "HMJ Manajemen",
+  "product": "Kemeja PDH Organisasi",
+  "quantity": 40,
+  "deadline": "2026-12-20",
+  "notes": "Bordir logo dada kiri.",
+  "details": [
+    {
+      "name": "Lia Prameswari",
+      "size": "M",
+      "sleeve": "Pendek",
+      "nameTag": "LIA",
+      "logo": "Dada kiri",
+      "extra": "",
+      "notes": "",
+      "uncertain": false
+    }
+  ]
+}
+```
+
+**Ketentuan Nilai Enum:**
+- `intent`: `"PEMESANAN" | "TANYA_PRODUK" | "KELUHAN" | "LAINNYA"`
+- `product`: salah satu dari 8 produk master (`Kemeja PDH Organisasi`, `Jaket Angkatan`, `Vest`, `Kaos`, `Lanyard`, `ID Card`, `Plakat`, `Pin`)
+- `deadline`: format ISO `YYYY-MM-DD` (kosongkan `""` jika tidak disebutkan di pesan)
+
+**Penanganan Kegagalan:**
+- Jika `AI_STRICT_MODE=true` dan layanan timeout/5xx: Backend mencatat log berstatus `FAILED` di `ai_parse_logs` dan mengembalikan `503 AI_SERVICE_UNAVAILABLE` ke Frontend.
+- Jika `AI_STRICT_MODE=false` (default resilient): Backend otomatis memakai parser cadangan lokal, tetap menyimpan ke `ai_parse_logs`, dan mengirim `serviceMode: "fallback"` + `serviceNotice` agar ditampilkan ke admin.
+
+---
+
+## 4. Kontrak Backend Express <-> Tim Data Science (FastAPI)
+
+Konfigurasi env di backend: `DS_SERVICE_URL=https://<ds-service-host>`
+
+### `POST {DS_SERVICE_URL}/risk-score`
+**Request (dikirim oleh Backend via Axios, timeout 5000ms):**
+```json
+{
+  "status": "PRODUKSI",
+  "quantity": 60,
+  "remaining_qty": 48,
+  "deadline": "2026-12-12",
+  "estimated_duration_days": 11,
+  "estimated_remaining_days": 7,
+  "requires_embroidery": true,
+  "embroidery_batch_size": 12
+}
+```
+
+**Response `200 OK`:**
+```json
+{
+  "score": 82,
+  "category": "TINGGI",
+  "reason": "Tenggat 4 hari lagi, sisa 48 pcs (4 proses bordir @12 pcs), estimasi sisa 7 hari.",
+  "model_version": "rf-delay-risk-v1.0"
+}
+```
+
+**Ketentuan Nilai:**
+- `score`: integer `0`–`100`
+- `category`: `"RENDAH"` (`0–33`), `"SEDANG"` (`34–66`), `"TINGGI"` (`67–100`)
+- Setiap hasil penilaian disimpan ke tabel `risk_assessments` (beserta snapshot fitur & versi model) dan ditampilkan pada Dashboard, Antrean Prioritas, serta Detail Pesanan.

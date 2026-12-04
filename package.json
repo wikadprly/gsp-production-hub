@@ -1,42 +1,26 @@
 {
-  "name": "gsp-apparel",
+  "name": "gsp-production-hub",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Decoupled Full-Stack Production & Order Management System for GSP Apparel (Vite + React + Tailwind + Axios Frontend & Express + Joi + Prisma Backend)",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "dev": "concurrently -n API,WEB -c cyan,green \"pnpm --filter @gsp/backend dev\" \"pnpm --filter @gsp/frontend dev\"",
+    "dev:backend": "pnpm --filter @gsp/backend dev",
+    "dev:frontend": "pnpm --filter @gsp/frontend dev",
+    "build": "pnpm --filter @gsp/backend build && pnpm --filter @gsp/frontend build",
+    "build:backend": "pnpm --filter @gsp/backend build",
+    "build:frontend": "pnpm --filter @gsp/frontend build",
+    "typecheck": "pnpm --filter @gsp/backend typecheck && pnpm --filter @gsp/frontend typecheck",
     "format": "oxfmt",
-    "db:validate": "prisma validate",
-    "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
-  },
-  "dependencies": {
-    "@prisma/client": "6.19.3",
-    "next": "^16.4.6",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "zod": "^4.6.7"
+    "db:validate": "pnpm --filter @gsp/backend db:validate",
+    "db:generate": "pnpm --filter @gsp/backend db:generate",
+    "db:push": "pnpm --filter @gsp/backend db:push",
+    "db:migrate": "pnpm --filter @gsp/backend db:migrate",
+    "db:seed": "pnpm --filter @gsp/backend db:seed",
+    "db:studio": "pnpm --filter @gsp/backend db:studio"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "fast-xml-parser": "^5.12.1",
-    "fflate": "^0.8.3",
-    "oxfmt": "^0.76.0",
-    "postcss": "^8.5.0",
-    "prisma": "6.19.3",
-    "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.0"
+    "concurrently": "^9.1.2",
+    "oxfmt": "^0.76.0"
   }
 }

@@ -1,50 +1,53 @@
-# gsp-apparel
+# gsp-production-hub
 
-Web admin untuk Sistem Manajemen Pesanan dan Produksi GSP Apparel.
-Stack: Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS v4.
+Web admin **decoupled** untuk Sistem Manajemen Pesanan dan Produksi **GSP Apparel** (Semarang).
+
+## Arsitektur & Stack
+
+- **Frontend (`frontend/`):** Vite + React 19 + TypeScript + React Router v7 + Tailwind CSS v4 + **Axios**
+- **Backend (`backend/`):** Express + TypeScript + **Joi** (schema validation) + **Axios** (integrasi Gen AI & Data Science) + Prisma ORM
+- **Database:** PostgreSQL (lokal & siap deploy Neon Free Tier)
+- **Konvensi API:** RESTful berversi `/api/v1/*` (+ OpenAPI JSON di `/api/v1/docs`)
+- **Deployment Free Tier:** Netlify / Cloudflare Pages (`frontend/`) + Render (`backend/`) + Neon (PostgreSQL)
 
 ## Commands
 
 ```bash
 pnpm install
-pnpm dev        # next dev (http://localhost:3000)
-pnpm build      # next build
-pnpm start      # next start (produksi)
-pnpm typecheck  # tsc --noEmit
-pnpm format     # oxfmt
+pnpm dev            # Jalankan Express API (4000) + Vite Frontend (5173) bersamaan
+pnpm dev:backend    # Jalankan backend Express saja
+pnpm dev:frontend   # Jalankan frontend Vite saja
+pnpm build          # Build produksi backend & frontend
+pnpm typecheck      # tsc --noEmit untuk backend & frontend
+pnpm db:validate    # prisma validate
+pnpm db:generate    # prisma generate
+pnpm db:migrate     # prisma migrate dev
+pnpm db:seed        # prisma db seed
 ```
 
 ## Struktur
 
 ```
-src/
-  app/
-    layout.tsx        # Root layout (metadata, import globals.css)
-    page.tsx          # Entry route -> <AppShell/>
-    globals.css       # Tailwind v4 + seluruh CSS aplikasi
-  components/
-    app-shell.tsx     # State aplikasi, auth gate, navigasi halaman
-    auth/             # login
-    layout/           # sidebar, mobile nav, header
-    orders/           # tabel pesanan, empty state
-    forms/            # order form, details editor, AI paste, paste names
-    detail/           # finance card, order details, history
-    overlays/         # guide, confirm, toast
-    pages/            # dashboard, orders, finance, add, ai, detail, queue
-    ui/               # icon, badges, page title, field, stepper, skeleton
-  lib/
-    types.ts          # Status, Risk, Page, Order, DetailRow, FinanceData
-    constants.ts      # PRODUCTS, STATUSES
-    format.ts         # tanggal, mata uang, daysUntil, demo clock
-    finance.ts        # financeSummary, finance
-    order-form.ts     # OrderFormValues + blankOrderForm
-    mock-data.ts      # data pesanan sintetis
+backend/
+  prisma/             # schema.prisma, migrations, seed.ts
+  src/
+    config/           # env.ts
+    lib/              # prisma, auth, password, order-mapper, ai-service, ds-service, http-error, openapi
+    middlewares/      # auth.middleware, validate.middleware (Joi), error.middleware
+    validators/       # schemas.ts (Joi)
+    routes/           # health, auth, products, dashboard, queue, orders, ai (/api/v1/*)
+frontend/
+  src/
+    lib/              # api-client.ts (Axios), api.ts, types, constants, format, finance, order-form
+    components/       # app-provider, app-frame, auth, layout, orders, forms, detail, overlays, pages, ui
+docs/
+  mockup-and-design.md
+  api-contract.md
+  deployment.md
 ```
 
-## Catatan
+## Catatan Penting
 
-- `app-shell.tsx` dan `app/page.tsx` adalah client component. Navigasi antar halaman masih
-  memakai state (`Page`), bukan route Next.js terpisah. Saat ini seluruh data bersifat mock
-  (belum ada backend/DB).
-- Gunakan path alias `@/` (dipetakan ke `src/`).
+- Semua pemanggilan jaringan dari Frontend WAJIB melalui `frontend/src/lib/api-client.ts` (Axios) ke Express Backend `/api/v1/*`.
+- Layanan Gen AI dan Data Science WAJIB diakses melalui Backend (`backend/src/lib/ai-service.ts`, `backend/src/lib/ds-service.ts`), bukan langsung dari Frontend.
 - Jangan memakai data pelanggan asli; gunakan data sintetis.

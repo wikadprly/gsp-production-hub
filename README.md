@@ -124,26 +124,18 @@ pemilihan sumber daya teknologi yang sesuai kebutuhan setiap learning path, yait
 meliputi bahasa pemrograman, framework, library, API, model, database, layanan deployment,
 dataset, serta dokumentasi teknis.
 
-Dalam pengembangan MVP, tim memanfaatkan Next.js, React, dan Tailwind CSS untuk aplikasi web,
-PostgreSQL untuk penyimpanan data, serta Gemini API atau OpenAI API untuk pemrosesan teks
-Generative AI. Model Data Science dikembangkan dengan Python dan Scikit-learn, lalu disajikan
-sebagai REST API menggunakan FastAPI atau Flask. Pengujian awal memakai data contoh/sintetis;
-data pribadi pelanggan dan informasi sensitif tidak digunakan tanpa izin.
+Dalam pengembangan MVP, aplikasi dibangun secara **terpisah (decoupled)** antara **Frontend** (`frontend/`, menggunakan **Vite**, React 19, TypeScript, Tailwind CSS v4, dan **Axios**) dan **Backend** (`backend/`, menggunakan **Express**, TypeScript, **Joi** untuk validasi skema, **Axios**, serta Prisma ORM + PostgreSQL). Layanan Generative AI dan model Data Science diakses **melalui Backend Express**, bukan langsung dari Frontend. Seluruh riwayat pemrosesan AI (`ai_parse_logs`) dan prediksi risiko (`risk_assessments`) tersimpan secara persisten di PostgreSQL. Pengujian memakai data contoh/sintetis; data pribadi pelanggan dan informasi sensitif tidak digunakan tanpa izin.
 
 | Kategori | Teknologi/Sumber Daya | Fungsi | Status Akses | Catatan/Batas |
 |---|---|---|---|---|
-| Frontend | Next.js, React, Tailwind CSS | Membangun antarmuka web admin yang responsif: login, dashboard pesanan, daftar antrean produksi, dan detail pesanan. | Open source, tersedia | Difokuskan pada kebutuhan admin; akses lewat browser desktop maupun mobile. |
-| Backend | Next.js API Routes, Node.js, Zod | Mengelola proses bisnis dan komunikasi antara frontend, database, serta layanan AI/Data Science. Zod memvalidasi data masuk. | Open source, tersedia | API disesuaikan dengan kebutuhan MVP: pengelolaan pesanan dan pembaruan status. |
-| Database | PostgreSQL (Neon) | Menyimpan pesanan, informasi produksi, status, riwayat pemrosesan AI, serta hasil prediksi risiko. | Akun Neon tim | Data contoh/sintetis; kapasitas mengikuti ketentuan Neon. |
-| Authentication | NextAuth/Auth.js atau autentikasi sederhana | Login untuk membatasi akses dashboard dan pengelolaan pesanan kepada admin. | Tersedia | Satu role (admin); belum multi-level. |
-| Generative AI | Gemini API / OpenAI API | Mengolah teks pesanan WhatsApp/Excel menjadi data terstruktur dan klasifikasi intent (pesanan baru, tanya produk, keluhan, lainnya). | API key tim; kuota terbatas | Ada fallback mock response / pemeriksaan manual bila AI bermasalah. |
-| Data Science | Python, pandas, scikit-learn, Jupyter Notebook | Eksplorasi data, preprocessing, feature engineering, pelatihan, dan evaluasi model risiko keterlambatan. | Open source, tersedia | Dataset contoh/sintetis; prediksi sebagai pendukung prioritas produksi. |
-| Model Serving | FastAPI / Flask | REST API untuk layanan Generative AI dan model Data Science agar diakses backend aplikasi. | Open source, tersedia | Endpoint sesuai MVP, dilengkapi Swagger/OpenAPI. |
-| Deployment | Vercel, Railway/Render | Deploy aplikasi web dan layanan backend/API agar MVP dapat diakses dan diuji lewat browser. | Akun tim | Memakai free tier bila tersedia; kapasitas mengikuti batas platform. |
-| Dokumentasi dan Version Control | Git, GitHub, Swagger/OpenAPI, README | Mengelola kode, mencatat perubahan, kolaborasi, serta dokumentasi penggunaan dan integrasi API. | Tersedia | Repo bersama; dokumentasi mencakup instalasi, konfigurasi, dan penggunaan. |
-| Data | Contoh percakapan WhatsApp dan data pesanan sintetis | Bahan pengembangan, pengujian parsing pesanan, klasifikasi intent, serta pelatihan/evaluasi model prediksi keterlambatan. | Disediakan tim | Tidak memakai data pribadi pelanggan asli; sumber data dicantumkan di README. |
-| Referensi Teknis | Dokumentasi Next.js, React, scikit-learn, Gemini/OpenAI API, FastAPI | Acuan implementasi fitur, penggunaan library, integrasi layanan, dan penyelesaian kendala teknis. | Publik | Dokumentasi resmi dan referensi relevan. |
-| Komunikasi dan Kolaborasi | WhatsApp, Google Meet, Google Drive | Koordinasi tim, diskusi progres, pembagian tugas, penyimpanan dokumen, dan pertukaran file. | Tersedia | Komunikasi internal tim dan penyimpanan dokumen proyek. |
+| Frontend (Decoupled) | Vite, React 19, React Router, Tailwind CSS v4, Axios | Antarmuka web admin responsif (desktop & ponsel) dengan bundler Vite, komponen UI modern, dan networking call Axios ke `/api/v1/*`. | Open source, tersedia | Berjalan terpisah di `frontend/`; siap deploy Netlify / Cloudflare Pages. |
+| Backend (Decoupled) | Express, Node.js, Joi, Axios, Prisma ORM | REST API berversi (`/api/v1/*`), autentikasi admin, validasi skema Joi, penanganan error terpusat, serta gerbang ke layanan Gen AI & Data Science. | Open source, tersedia | Berjalan terpisah di `backend/`; dokumentasi OpenAPI tersedia di `/api/v1/docs`. |
+| Database | PostgreSQL (Lokal / Neon Free Tier) | Menyimpan pesanan, rincian per orang, riwayat status, riwayat hasil layanan Gen AI (`ai_parse_logs`), dan riwayat prediksi risiko (`risk_assessments`). | Akun Neon tim | Data contoh/sintetis; persisten dengan migrasi Prisma. |
+| Authentication | Signed HMAC Session (httpOnly Cookie + Bearer Token) | Login untuk membatasi akses dashboard dan pengelolaan pesanan kepada admin, mendukung deployment cross-origin. | Tersedia | Satu role (`ADMIN`); sesi persisten meski halaman di-refresh. |
+| Generative AI | FastAPI Gen AI / Gemini API (via Backend) | Mengolah teks pesanan WhatsApp/Instagram/CSV menjadi data terstruktur & klasifikasi intent (Pemesanan, Tanya Produk, Keluhan, Lainnya). | Diakses melalui Backend | Riwayat tersimpan di `ai_parse_logs`; penanganan error jelas & fallback terinformasi. |
+| Data Science | Python, pandas, scikit-learn / Baseline Model (via Backend) | Prediksi skor risiko keterlambatan (0–100), kategori risiko, kapasitas mesin bordir (@12 pcs), dan rekomendasi prioritas. | Open source, tersedia | Tampil pada Dashboard, Antrean & Timeline, serta Detail Pesanan. |
+| Deployment (Free Tier) | Netlify / Cloudflare Pages (FE), Render (BE), Neon (DB) | Deploy aplikasi publik agar dapat diakses dari browser desktop maupun ponsel. | Free tier | Konfigurasi siap pakai di `render.yaml`, `frontend/netlify.toml`, `docs/deployment.md`. |
+| Dokumentasi & Kontrak | Git, GitHub, OpenAPI (`/api/v1/docs`), Mockup & Kontrak API | Mockup sebelum pengembangan (`docs/mockup-and-design.md`) dan kontrak API tim FE/BE/GenAI/DS (`docs/api-contract.md`). | Tersedia | Repo bersama dengan riwayat Git terkelola. |
 
 ---
 
@@ -268,98 +260,82 @@ dan berkurangnya komplain akibat keterlambatan.
 
 ---
 
-## 10. Struktur Repositori
+## 10. Struktur Repositori & Dokumen Teknis
 
 ```
-src/
-  app/
-    layout.tsx            # Root layout: AppProvider + AppFrame + globals.css
-    page.tsx              # Route "/"        -> Dashboard
-    globals.css           # Tailwind v4 + seluruh CSS aplikasi
-    orders/
-      page.tsx            # Route "/orders"       -> Daftar pesanan
-      new/page.tsx        # Route "/orders/new"   -> Tambah pesanan
-      [id]/page.tsx       # Route "/orders/[id]"  -> Detail pesanan
-    ai/page.tsx           # Route "/ai"      -> Rapikan dengan AI
-    finance/page.tsx      # Route "/finance" -> Keuangan (eksplorasi UI)
-    queue/page.tsx        # Route "/queue"   -> Antrean & timeline
-  components/
-    app-provider.tsx      # State global (orders, auth, toast, navigasi)
-    app-frame.tsx         # Shell: sidebar, header, nav, login gate, overlay
-    auth/                 # login
-    layout/               # sidebar, mobile nav, header
-    orders/               # tabel pesanan, empty state
-    forms/                # order form, details editor, AI paste, paste names
-    detail/               # finance card, order details, history
-    overlays/             # guide, confirm, toast
-    pages/                # dashboard, orders, finance, add, ai, detail, queue
-    ui/                   # icon, badges, page title, field, stepper, skeleton
-  lib/
-    types.ts              # Status, Risk, Page, Order, DetailRow, FinanceData
-    constants.ts          # PRODUCTS, STATUSES
-    format.ts             # tanggal, mata uang, daysUntil, demo clock
-    finance.ts            # financeSummary, finance
-    order-form.ts         # OrderFormValues + blankOrderForm
-    mock-data.ts          # data pesanan sintetis
+backend/                      # Decoupled Express REST API (/api/v1/*)
+  prisma/
+    schema.prisma             # Skema PostgreSQL (orders, items, status_histories, ai_parse_logs, risk_assessments)
+    migrations/
+    seed.ts                   # Seed admin, 8 produk master, dan data pesanan sintetis
+  src/
+    config/env.ts
+    lib/                      # prisma, auth, password, order-mapper, ai-service (Axios), ds-service (Axios), openapi
+    middlewares/              # requireAdmin, Joi validateBody/validateQuery, centralized errorHandler
+    validators/schemas.ts     # Schema validation menggunakan Joi
+    routes/                   # health, auth, products, dashboard, queue, orders, ai
+frontend/                     # Decoupled Vite + React 19 + Tailwind CSS v4 + Axios
+  netlify.toml                # Konfigurasi deploy Netlify Free Tier
+  public/_redirects           # SPA fallback Netlify / Cloudflare Pages
+  src/
+    App.tsx                   # React Router v7 routes
+    main.tsx                  # Entry point Vite
+    index.css                 # Tailwind v4 + sistem desain responsif GSP Apparel
+    lib/                      # api-client.ts (Axios), api.ts, types, constants, format
+    components/               # auth, layout, orders, forms, detail, overlays, pages, ui
+docs/
+  mockup-and-design.md        # Mockup/wireframe & keputusan desain responsif
+  api-contract.md             # Kontrak API FE <-> Express <-> Gen AI <-> Data Science
+  deployment.md               # Panduan deploy free tier (Neon + Render + Netlify/Cloudflare Pages)
+render.yaml                   # Blueprint deploy Render Free Tier (Backend Express)
 ```
 
-### Route aplikasi
+### Route Aplikasi Frontend
 
 | URL | Halaman |
 |---|---|
-| `/` | Dashboard |
-| `/orders` | Daftar pesanan |
-| `/orders/new` | Tambah pesanan |
-| `/orders/[id]` | Detail pesanan |
-| `/ai` | Rapikan pesanan dengan AI |
-| `/queue` | Antrean & timeline produksi |
-| `/finance` | Keuangan (eksplorasi UI, di luar scope MVP) |
+| `/` | Dashboard Produksi + Analisis Risiko Data Science + Ringkasan Intent Gen AI |
+| `/orders` | Daftar pesanan (cari, filter status/tenggat, urutkan, paginasi) |
+| `/orders/new` | Tambah pesanan manual + rincian per orang |
+| `/orders/:id` | Detail pesanan, status stepper, rincian, prediksi & riwayat risiko DS |
+| `/ai` | Rapikan pesanan dengan AI (via Backend) + Riwayat Layanan Gen AI dari Database |
+| `/queue` | Antrean & timeline produksi + Rekomendasi Prioritas Data Science |
 
 ---
 
 ## 11. Menjalankan Proyek
 
-Prasyarat: **Node.js 22+** dan **pnpm** (lihat `.mise.toml`).
+Prasyarat: **Node.js 22+**, **pnpm**, dan **PostgreSQL** (lokal atau Neon).
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:3000
-pnpm build      # build produksi
-pnpm start      # jalankan hasil build
-pnpm typecheck  # cek TypeScript
-pnpm format     # oxfmt
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+pnpm dev            # Menjalankan Express API (http://localhost:4000/api/v1) & Vite Frontend (http://localhost:5173)
+pnpm build          # Build produksi backend & frontend
+pnpm typecheck      # Cek TypeScript backend & frontend
 ```
 
-**Akun demo (prototipe):**
+**Akun demo:**
 
 ```
 Email    : admin@gspapparel.id
 Password : admin123
 ```
 
-> Autentikasi masih di memori (belum terhubung database). Refresh halaman akan keluar sesi.
-
 ---
 
 ## 12. Status Pengembangan
 
-**Sudah selesai (prototipe frontend):**
+**Sudah diterapkan:**
 
-- Migrasi dari Vite ke **Next.js 16 App Router** + TypeScript.
-- Kode dipecah menjadi modul kecil (`components/`, `lib/`, route per halaman).
-- Seluruh halaman MVP sebagai route: dashboard, pesanan, tambah, detail, AI, antrean.
-- Alur UI: input pesanan manual, simulasi AI parsing, tinjau & koreksi, antrean prioritas,
-  dashboard, update status, riwayat status.
-- Data masih **mock/sintetis** (belum ada backend maupun database).
-
-**Berikutnya (sesuai rencana):**
-
-- Backend Next.js API routes + Zod + autentikasi.
-- Database PostgreSQL (Neon) untuk pesanan, produksi, dan riwayat AI/prediksi.
-- Integrasi Gemini/OpenAI untuk parsing dan klasifikasi intent.
-- REST API FastAPI/Flask untuk serving model AI & Data Science (Swagger/OpenAPI).
-- Model skor risiko keterlambatan dari tim Data Science.
-- Deploy ke Vercel/Railway/Render dan demo ke UMKM.
+- Arsitektur **decoupled**: Frontend (**Vite** + React 19 + Tailwind CSS v4 + **Axios**) terpisah dari Backend (**Express** + `/api/v1/*` + **Joi** + Prisma ORM).
+- Penyimpanan persisten di PostgreSQL (`users`, `products`, `orders`, `order_item_details`, `order_status_histories`, `ai_parse_logs`, `risk_assessments`).
+- Layanan **Gen AI diakses melalui Backend** (`/api/v1/ai/parse`, `/api/v1/ai/parse-names`), seluruh hasil & error tersimpan di database `ai_parse_logs` dan tampil di halaman AI.
+- Hasil tim **Data Science** (distribusi risiko, skor 0–100, rekomendasi prioritas, kapasitas mesin bordir @12 pcs, dan riwayat penilaian risiko) tampil pada Dashboard, Antrean & Timeline, serta Detail Pesanan.
+- Penanganan kegagalan aplikasi, Gen AI, dan Data Science dengan pesan Bahasa Indonesia yang jelas serta tombol *Coba Lagi*.
+- Dokumentasi mockup (`docs/mockup-and-design.md`), kontrak API (`docs/api-contract.md` + `/api/v1/docs`), dan konfigurasi deployment free tier (`render.yaml`, `frontend/netlify.toml`, `docs/deployment.md`).
 
 ---
 
