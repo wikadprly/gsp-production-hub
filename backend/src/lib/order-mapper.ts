@@ -71,6 +71,10 @@ export const INTENT_TO_LABEL: Record<MessageIntent, MessageIntentLabel> = {
 export const orderListInclude = {
   product: true,
   _count: { select: { items: true } },
+  items: {
+    where: { isCompleted: true },
+    select: { id: true, isCompleted: true },
+  },
 } satisfies Prisma.OrderInclude;
 
 export const orderDetailInclude = {
@@ -146,6 +150,7 @@ export function mapOrderListItem(record: PrismaOrderListRecord): Order {
     design: record.designUrl || "",
     notes: record.notes || undefined,
     detailsCount: record._count.items,
+    completedCount: record.items.filter((item) => item.isCompleted).length,
     details: [],
     history: [],
   };
@@ -162,6 +167,8 @@ export function mapOrderDetail(record: PrismaOrderDetailRecord): Order {
     extra: item.extra ?? "",
     notes: item.notes ?? "",
     uncertain: item.isUncertain,
+    completed: item.isCompleted,
+    completedAt: item.completedAt ? item.completedAt.toISOString() : null,
   }));
 
   const history: OrderHistoryItem[] = record.statusHistory.map((h) => ({

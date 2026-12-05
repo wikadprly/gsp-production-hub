@@ -191,10 +191,13 @@ model OrderItemDetail {
   extra         String?
   notes         String?
   isUncertain   Boolean    @default(false) @map("is_uncertain") // Penanda "Perlu dicek" dari hasil AI
+  isCompleted   Boolean    @default(false) @map("is_completed") // Sudah selesai dikerjakan (per orang/pcs)
+  completedAt   DateTime?  @map("completed_at") // Waktu item ditandai selesai
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
 
   @@index([orderId, sortOrder])
+  @@index([orderId, isCompleted])
   @@map("order_item_details")
 }
 

@@ -77,6 +77,7 @@ export function OrderDetailsCard({
           setDirty(true);
         }}
         total={order.quantity}
+        showCompletion
         onAiPaste={() => setPasteNames(true)}
       />
       {pasteNames && (

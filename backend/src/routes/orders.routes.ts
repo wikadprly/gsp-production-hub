@@ -363,7 +363,11 @@ router.patch(
       const identifier = decodeURIComponent(String(req.params.id));
       const existing = await prisma.order.findFirst({
         where: { OR: [{ orderCode: identifier }, { id: identifier }] },
-        include: { product: true },
+        include: {
+          product: true,
+          items: { where: { isCompleted: true }, select: { id: true } },
+          _count: { select: { items: true } },
+        },
       });
 
       if (!existing) {
@@ -389,12 +393,21 @@ router.patch(
         existing.estimatedDurationDays,
         existing.estimatedRemainingDays,
       );
-      const nextRemainingQty = computeRemainingQtyByStatus(
+      const hasItemDetails = existing._count.items > 0;
+      const completedCount = existing.items.length;
+      const isFinishing = nextStatus === OrderStatus.SELESAI || nextStatus === OrderStatus.DIKIRIM;
+      let nextRemainingQty = computeRemainingQtyByStatus(
         nextStatus,
         existing.quantity,
         existing.estimatedDurationDays,
         nextRemainingDays,
       );
+      // Jika rincian per orang sudah ada, progress mengikuti item yang benar-benar selesai.
+      if (hasItemDetails) {
+        nextRemainingQty = isFinishing
+          ? 0
+          : Math.max(0, Math.min(existing.quantity, existing.quantity - completedCount));
+      }
 
       const riskResult = await evaluateOrderRisk({
         status: nextStatus,
@@ -435,6 +448,14 @@ router.patch(
           },
         });
 
+        // Saat pesanan ditutup, tandai seluruh rincian per orang selesai agar konsisten.
+        if (hasItemDetails && isFinishing) {
+          await tx.orderItemDetail.updateMany({
+            where: { orderId: existing.id, isCompleted: false },
+            data: { isCompleted: true, completedAt: now },
+          });
+        }
+
         return tx.order.update({
           where: { id: existing.id },
           data: {
@@ -474,7 +495,7 @@ router.put(
       const identifier = decodeURIComponent(String(req.params.id));
       const existing = await prisma.order.findFirst({
         where: { OR: [{ orderCode: identifier }, { id: identifier }] },
-        select: { id: true },
+        select: { id: true, quantity: true },
       });
 
       if (!existing) {
@@ -483,6 +504,7 @@ router.put(
       }
 
       const { details } = req.body as { details: DetailRow[] };
+      const completedCount = details.filter((row) => row.completed).length;
 
       const updated = await prisma.$transaction(async (tx) => {
         await tx.orderItemDetail.deleteMany({ where: { orderId: existing.id } });
@@ -500,7 +522,24 @@ router.put(
               extra: row.extra || null,
               notes: row.notes || null,
               isUncertain: Boolean(row.uncertain),
+              isCompleted: Boolean(row.completed),
+              completedAt: row.completed
+                ? row.completedAt
+                  ? new Date(row.completedAt)
+                  : new Date()
+                : null,
             })),
+          });
+
+          // Sisa produksi mengikuti jumlah item per orang yang sudah selesai.
+          await tx.order.update({
+            where: { id: existing.id },
+            data: {
+              remainingQty: Math.max(
+                0,
+                Math.min(existing.quantity, existing.quantity - completedCount),
+              ),
+            },
           });
         }
 

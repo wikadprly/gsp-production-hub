@@ -44,6 +44,8 @@ export type DetailRow = {
   extra: string;
   notes: string;
   uncertain?: boolean;
+  completed?: boolean;
+  completedAt?: string | null;
 };
 
 export type OrderHistoryItem = {
@@ -94,6 +96,7 @@ export type Order = {
   design: string;
   notes?: string;
   detailsCount: number;
+  completedCount: number;
   details: DetailRow[];
   history: OrderHistoryItem[];
   riskHistory?: RiskAssessmentItem[];

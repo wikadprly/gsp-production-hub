@@ -988,6 +988,103 @@ td small {
 .inline-delete:hover {
   background: #fee2e2;
 }
+.detail-filters {
+  margin: 0 20px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.detail-filters input,
+.detail-filters select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #dce5ed;
+  border-radius: 8px;
+  background: white;
+  color: #334155;
+  font-size: 10px;
+}
+.detail-filters input:focus,
+.detail-filters select:focus {
+  border-color: #38bdf8;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.12);
+}
+.detail-filters .detail-search {
+  flex: 1 1 190px;
+  min-width: 160px;
+}
+.detail-filter-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.detail-filter-actions .secondary-btn {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+.detail-filter-actions .secondary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.completion-badge {
+  padding: 6px 10px;
+  border-radius: 20px;
+  color: #166534;
+  background: #dcfce7;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.done-cell {
+  text-align: center;
+}
+.detail-items-table th.done-cell,
+.detail-items-table td.done-cell {
+  width: 74px;
+}
+.done-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.done-toggle {
+  display: inline-flex;
+  justify-content: center;
+  cursor: pointer;
+}
+.detail-items-table .done-toggle input,
+.detail-items-table .done-header input {
+  width: 17px;
+  height: 17px;
+  accent-color: #16a34a;
+  cursor: pointer;
+}
+.completed-row {
+  background: #f0fdf4;
+}
+.completed-row:hover {
+  background: #dcfce7;
+}
+.completed-row td:nth-child(2) input {
+  color: #15803d;
+  text-decoration: line-through;
+  text-decoration-color: #86efac;
+}
+.detail-hint {
+  margin: 10px 20px 16px;
+  color: #94a3b8;
+  font-size: 9px;
+}
+.detail-hint b {
+  color: #64748b;
+}
 .details-empty {
   min-width: 100%;
   padding: 28px;
@@ -2549,9 +2646,14 @@ td small {
     flex: none;
   }
   .detail-count-warning,
-  .size-summary {
+  .size-summary,
+  .detail-filters {
     margin-left: 14px;
     margin-right: 14px;
+  }
+  .detail-filter-actions {
+    margin-left: 0;
+    width: 100%;
   }
   .detail-card-heading {
     align-items: flex-start;
@@ -2618,6 +2720,8 @@ td small {
   .risk-card,
   .detail-main > section:not(.order-details-card),
   .detail-tools button,
+  .detail-filters,
+  .detail-hint,
   .inline-delete {
     display: none !important;
   }

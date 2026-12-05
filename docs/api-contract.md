@@ -58,8 +58,27 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 | `PATCH` | `/api/v1/orders/:id` | `{ paymentStatus?, remaining?, unitPrice?, design?, notes? }` | `200 { success, order }` |
 | `DELETE` | `/api/v1/orders/:id` | — | `200 { success, ok: true, id }` |
 | `PATCH` | `/api/v1/orders/:id/status` | `{ status: "Pengajuan"\|"Diterima"\|"Produksi"\|"Selesai"\|"Dikirim", note? }` | `200 { success, order, riskService }` |
-| `PUT` | `/api/v1/orders/:id/items` | `{ details: DetailRow[] }` | `200 { success, order }` |
+| `PUT` | `/api/v1/orders/:id/items` | `{ details: DetailRow[] }` (tiap baris membawa `completed`; sisa qty dihitung ulang dari item selesai) | `200 { success, order }` |
 | `POST` | `/api/v1/orders/:id/risk/reassess` | — | `200 { success, order, riskService }` |
+
+**Bentuk `DetailRow` & Progres:**
+```json
+{
+  "name": "Lia Prameswari",
+  "size": "M",
+  "sleeve": "Pendek",
+  "nameTag": "LIA",
+  "logo": "Dada kiri",
+  "extra": "",
+  "notes": "",
+  "uncertain": false,
+  "completed": false,
+  "completedAt": null
+}
+```
+- `completed` / `completedAt` menandai item (per orang) sudah selesai; dipakai untuk menghitung `order.completedCount` dan `order.remaining`.
+- Saat status pesanan diubah ke `Selesai`/`Dikirim`, seluruh item otomatis ditandai selesai dan `remaining = 0`.
+- Untuk pesanan tanpa rincian item, `remaining` tetap mengikuti estimasi berbasis status (Data Science).
 
 ### 2.5 Layanan Gen AI (Hanya Melalui Backend!)
 | Method | Endpoint | Payload / Query | Response |
@@ -103,7 +122,9 @@ Konfigurasi env di backend: `AI_SERVICE_URL=https://<genai-service-host>`
       "logo": "Dada kiri",
       "extra": "",
       "notes": "",
-      "uncertain": false
+      "uncertain": false,
+      "completed": false,
+      "completedAt": null
     }
   ]
 }

@@ -27,6 +27,8 @@ export const detailRowSchema = Joi.object({
   extra: Joi.string().trim().allow("").max(120).default(""),
   notes: Joi.string().trim().allow("").max(300).default(""),
   uncertain: Joi.boolean().default(false),
+  completed: Joi.boolean().default(false),
+  completedAt: Joi.string().isoDate().allow(null, "").optional(),
 });
 
 export const createOrderSchema = Joi.object({

@@ -478,11 +478,15 @@ function buildStatusHistoryEntries(
 function buildSampleItemDetails(
   orderId: string,
   quantity: number,
+  completedRatio = 0,
 ): Prisma.OrderItemDetailCreateManyInput[] {
   const count = Math.min(quantity, 24);
+  const completedThreshold = Math.ceil(count * Math.min(1, Math.max(0, completedRatio)));
+  const completedAt = new Date();
   const sizes = ["S", "M", "L", "L", "XL"];
   return Array.from({ length: count }, (_, idx) => {
     const fullName = FICTIONAL_NAMES[idx % FICTIONAL_NAMES.length];
+    const isCompleted = idx < completedThreshold;
     return {
       orderId,
       sortOrder: idx + 1,
@@ -494,6 +498,8 @@ function buildSampleItemDetails(
       extra: idx % 8 === 0 ? "Pin" : idx % 5 === 0 ? "Name tag" : null,
       notes: idx % 9 === 0 ? "Ukuran sudah dikonfirmasi" : null,
       isUncertain: false,
+      isCompleted,
+      completedAt: isCompleted ? completedAt : null,
     };
   });
 }
@@ -825,6 +831,7 @@ async function main() {
     const riskAssessments: Prisma.RiskAssessmentCreateManyInput[] = [];
     const aiParseLogs: Prisma.AiParseLogCreateManyInput[] = [];
     const sampleItemDetails: Prisma.OrderItemDetailCreateManyInput[] = [];
+    const sampleRemainingUpdates: { id: string; remainingQty: number }[] = [];
 
     let sampleGarmentCount = 0;
 
@@ -893,7 +900,19 @@ async function main() {
         row.status !== OrderStatus.SELESAI &&
         row.quantity <= 60
       ) {
-        sampleItemDetails.push(...buildSampleItemDetails(saved.id, row.quantity));
+        const sampleRows = buildSampleItemDetails(
+          saved.id,
+          row.quantity,
+          row.status === OrderStatus.PRODUKSI ? 0.4 : 0,
+        );
+        sampleItemDetails.push(...sampleRows);
+        const completedSample = sampleRows.filter((item) => item.isCompleted).length;
+        if (completedSample > 0) {
+          sampleRemainingUpdates.push({
+            id: saved.id,
+            remainingQty: Math.max(0, row.quantity - completedSample),
+          });
+        }
         sampleGarmentCount += 1;
       }
     }
@@ -917,6 +936,12 @@ async function main() {
       await createManyChunked(sampleItemDetails, (chunk) =>
         prisma.orderItemDetail.createMany({ data: chunk }),
       );
+      for (const update of sampleRemainingUpdates) {
+        await prisma.order.update({
+          where: { id: update.id },
+          data: { remainingQty: update.remainingQty },
+        });
+      }
       console.log(
         `✔ ${sampleItemDetails.length} sampel rincian per orang (untuk ${sampleGarmentCount} pesanan garmen) disimpan.`,
       );
