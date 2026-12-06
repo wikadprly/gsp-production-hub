@@ -212,7 +212,7 @@ export function DetailPage({
               <span>
                 <Icon name="bell" />
               </span>
-              <h2>Prediksi Risiko (Data Science)</h2>
+              <h2>Prediksi Risiko</h2>
             </div>
             <RiskBadge risk={order.risk} />
             <div className="risk-score">
