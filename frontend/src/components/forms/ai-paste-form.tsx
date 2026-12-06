@@ -141,7 +141,7 @@ export function AiPasteForm({
 
         {parsed.serviceNotice && (
           <div className="service-notice-banner" role="status">
-            <b>Mode layanan AI: {parsed.serviceMode === "live" ? "Live" : "Fallback Lokal"}</b>
+            <b>Informasi layanan AI</b>
             <span>{parsed.serviceNotice}</span>
           </div>
         )}
@@ -149,11 +149,16 @@ export function AiPasteForm({
         <div className={`intent-banner intent-${parsed.intentCode.toLowerCase()}`}>
           <div>
             <span className="intent-pill">
-              Intent: <b>{parsed.intent}</b> ({Math.round(parsed.intentConfidence * 100)}%)
+              Intent: <b>{parsed.intent}</b>
+              {typeof parsed.intentConfidence === "number"
+                ? ` (${Math.round(parsed.intentConfidence * 100)}%)`
+                : ""}
             </span>
             <p>{parsed.summary}</p>
             <small>
-              Tersimpan di database <code>ai_parse_logs</code> ({parsed.modelName}) · ID:{" "}
+              Tersimpan di database <code>ai_parse_logs</code> ({parsed.modelName}
+              {parsed.promptVersion ? ` · prompt ${parsed.promptVersion}` : ""}
+              {typeof parsed.latencyMs === "number" ? ` · ${parsed.latencyMs} ms` : ""}) · ID:{" "}
               {parsed.aiParseLogId.slice(0, 10)}
             </small>
           </div>
@@ -235,6 +240,8 @@ export function AiPasteForm({
                 quantity: parsed.extracted.quantity,
                 received: parsed.extracted.received,
                 deadline: parsed.extracted.deadline,
+                unitPrice: parsed.extracted.unitPrice || "",
+                paymentStatus: parsed.extracted.paymentStatus || "Belum Bayar",
                 notes: parsed.extracted.notes,
                 aiParseLogId: parsed.aiParseLogId,
               }}

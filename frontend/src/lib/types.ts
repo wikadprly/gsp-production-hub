@@ -172,8 +172,10 @@ export type AiParseResponse = {
   aiParseLogId: string;
   intent: MessageIntentLabel;
   intentCode: "PEMESANAN" | "TANYA_PRODUK" | "KELUHAN" | "LAINNYA";
-  intentConfidence: number;
+  intentConfidence: number | null;
   modelName: string;
+  promptVersion?: string | null;
+  latencyMs?: number | null;
   serviceMode: ServiceMode;
   serviceNotice: string | null;
   needsReview: boolean;
@@ -184,6 +186,8 @@ export type AiParseResponse = {
     quantity: string;
     received: string;
     deadline: string;
+    unitPrice?: string;
+    paymentStatus?: "" | "DP" | "Lunas";
     notes: string;
   };
   details: DetailRow[];

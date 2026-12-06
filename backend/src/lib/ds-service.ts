@@ -171,7 +171,7 @@ export async function evaluateOrderRisk(
   input: RiskCalculationInput,
   options?: { strict?: boolean },
 ): Promise<RiskCalculationResult> {
-  const strict = options?.strict ?? env.aiStrictMode;
+  const strict = options?.strict ?? env.dsStrictMode;
 
   if (env.dsServiceUrl) {
     try {

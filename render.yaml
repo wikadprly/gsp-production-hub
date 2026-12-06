@@ -20,11 +20,11 @@ services:
         sync: false
       - key: AI_SERVICE_URL
         sync: false
+      - key: AI_SERVICE_TIMEOUT_MS
+        value: "25000"
       - key: DS_SERVICE_URL
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: AI_STRICT_MODE
+      - key: DS_STRICT_MODE
         value: "false"
 
   - type: web

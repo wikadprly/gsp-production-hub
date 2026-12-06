@@ -120,10 +120,10 @@ export const queueQuerySchema = Joi.object({
 });
 
 export const aiParseSchema = Joi.object({
-  text: Joi.string().trim().min(5).max(8000).required().messages({
+  text: Joi.string().trim().min(5).max(5000).required().messages({
     "string.empty": "Teks pesanan tidak boleh kosong.",
     "string.min": "Teks pesanan terlalu pendek untuk diproses AI (minimal 5 karakter).",
-    "string.max": "Teks pesanan terlalu panjang (maksimal 8.000 karakter).",
+    "string.max": "Teks pesanan terlalu panjang (maksimal 5.000 karakter).",
     "any.required": "Teks pesanan wajib diisi.",
   }),
   sourceChannel: Joi.string().valid("WHATSAPP", "INSTAGRAM", "OFFLINE", "EXCEL").default("WHATSAPP"),

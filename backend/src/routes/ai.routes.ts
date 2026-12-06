@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { AiParseStatus, MessageIntent, OrderChannel, Prisma } from "@prisma/client";
-import { parseNameListText, parseOrderWithAi } from "../lib/ai-service";
+import { AiServiceError, parseOrderWithAi } from "../lib/ai-service";
 import { AppError, notFound, unprocessable } from "../lib/http-error";
+import { parseNameListText } from "../lib/name-list-parser";
 import { INTENT_TO_LABEL } from "../lib/order-mapper";
 import { prisma } from "../lib/prisma";
 import type { AiLogItem, AiParseResponse } from "../lib/types";
@@ -18,7 +19,7 @@ router.post("/parse", requireAdmin, validateBody(aiParseSchema), async (req, res
   };
 
   try {
-    const result = await parseOrderWithAi(text);
+    const result = await parseOrderWithAi({ text, sourceChannel });
     const isOrder = result.intentCode === MessageIntent.PEMESANAN;
 
     const log = await prisma.aiParseLog.create({
@@ -32,6 +33,8 @@ router.post("/parse", requireAdmin, validateBody(aiParseSchema), async (req, res
           detailsCount: result.details.length,
           uncertainFields: result.uncertainFields,
           serviceMode: result.serviceMode,
+          promptVersion: result.promptVersion,
+          latencyMs: result.latencyMs,
         },
         needsReview: isOrder,
         status: isOrder ? AiParseStatus.DRAFT : AiParseStatus.REVIEWED,
@@ -47,6 +50,8 @@ router.post("/parse", requireAdmin, validateBody(aiParseSchema), async (req, res
       intentCode: result.intentCode,
       intentConfidence: result.intentConfidence,
       modelName: result.modelName,
+      promptVersion: result.promptVersion,
+      latencyMs: result.latencyMs,
       serviceMode: result.serviceMode,
       serviceNotice: result.serviceNotice,
       needsReview: result.needsReview,
@@ -67,7 +72,7 @@ router.post("/parse", requireAdmin, validateBody(aiParseSchema), async (req, res
           intent: MessageIntent.LAINNYA,
           needsReview: false,
           status: AiParseStatus.FAILED,
-          modelName: "genai-service-error",
+          modelName: err instanceof AiServiceError && err.modelName ? err.modelName : "ai-service-error",
           errorMessage: err instanceof Error ? err.message : "Unknown Gen AI error",
           createdById: req.user!.id,
         },

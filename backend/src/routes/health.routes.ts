@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { env } from "../config/env";
+import { checkAiServiceHealth } from "../lib/ai-service";
 import { prisma } from "../lib/prisma";
 
 const router = Router();
 
 router.get("/", async (_req, res, next) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    const [, aiHealth] = await Promise.all([prisma.$queryRaw`SELECT 1`, checkAiServiceHealth()]);
+
     res.json({
       success: true,
       status: "ok",
@@ -15,11 +17,7 @@ router.get("/", async (_req, res, next) => {
       timestamp: new Date().toISOString(),
       dependencies: {
         database: "connected",
-        genAiService: env.aiServiceUrl
-          ? "configured_fastapi"
-          : env.geminiApiKey
-            ? "configured_gemini"
-            : "fallback_local",
+        genAiService: aiHealth,
         dataScienceService: env.dsServiceUrl ? "configured_fastapi" : "fallback_baseline",
       },
     });

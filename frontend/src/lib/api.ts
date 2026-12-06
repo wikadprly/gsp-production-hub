@@ -141,10 +141,16 @@ export const ordersApi = {
 
 export const aiApi = {
   async parse(text: string, sourceChannel: "WHATSAPP" | "INSTAGRAM" | "OFFLINE" | "EXCEL" = "WHATSAPP") {
-    const { data } = await apiClient.post<AiParseResponse>("/ai/parse", {
-      text,
-      sourceChannel,
-    });
+    const { data } = await apiClient.post<AiParseResponse>(
+      "/ai/parse",
+      {
+        text,
+        sourceChannel,
+      },
+      {
+        timeout: 30000,
+      },
+    );
     return data;
   },
   async parseNames(text: string, product?: string) {
