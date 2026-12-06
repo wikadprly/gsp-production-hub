@@ -1,0 +1,31 @@
+id_chat,berhasil,latency_ms,pesan_error,intent,tugas,barang,jumlah,deadline,harga,pembayaran,field_tidak_yakin
+9001,True,1044,,pertanyaan_produk,,Kaos,,,,,
+9002,True,913,,pertanyaan_produk,,Jaket Angkatan,,,,,
+9003,True,660,,pertanyaan_produk,,Plakat,,,,,
+9004,True,669,,pertanyaan_produk,,Kemeja PDH Organisasi,,,,,
+9005,True,768,,keluhan,HMJ Manajemen,Kaos,,,,,
+9006,True,603,,keluhan,,Jaket Angkatan,,,,,
+9007,True,734,,keluhan,,Vest,,,,,barang
+9008,True,774,,keluhan,BEM FEB,Kemeja PDH Organisasi,3.0,,,,
+9009,True,969,,lainnya,,,,,,,
+9010,True,921,,lainnya,,,,,,,
+9011,True,674,,pesanan_baru,Karang Taruna RW 05,Kaos,50.0,2026-12-24,65000.0,DP,
+9012,True,670,,pesanan_baru,BEM FISIP,Kemeja PDH Organisasi,40.0,2026-12-20,150000.0,Lunas,
+9013,True,596,,pesanan_baru,Panitia PKKMB 2027,Lanyard,200.0,2026-12-31,7500.0,Lunas,
+9014,True,769,,pesanan_baru,Panitia Dies Natalis FT,Plakat,15.0,2027-01-05,200000.0,DP,harga
+9015,True,660,,pesanan_baru,Angkatan 2023 Arsitektur,Jaket Angkatan,30.0,2027-01-03,250000.0,DP,
+9016,True,610,,pesanan_baru,UKM Futsal,Kaos,24.0,2026-12-20,,,
+9017,True,566,,pesanan_baru,BEM FK,Kemeja PDH Organisasi,36.0,2026-12-18,,,
+9018,True,585,,pesanan_baru,OSIS SMA 3,Vest,6.0,2026-12-07,,,deadline
+9019,True,535,,pesanan_baru,Angkatan 2024 Teknik Kimia,Jaket Angkatan,20.0,,,,deadline
+9020,True,672,,pesanan_baru,Himpunan Mahasiswa Sejarah,Pin,300.0,2026-12-08,,,
+9021,True,554,,pesanan_baru,Pengurus Masjid Al-Ikhlas,Kaos,100.0,2026-12-13,,,
+9022,True,532,,pesanan_baru,Panitia Seminar Nasional,ID Card,150.0,2026-12-30,,,
+9023,True,642,,pesanan_baru,Panitia Jalan Sehat,,50.0,2026-12-20,,,barang
+9024,True,769,,pesanan_baru,HIMA Biologi,,75.0,,,,barang;deadline
+9025,True,607,,pesanan_baru,BEM Vokasi,Kemeja PDH Organisasi,60.0,2027-01-10,,,barang
+9026,True,604,,pesanan_baru,Panitia Makrab Elektro,Kaos,5.0,2026-12-15,,,
+9027,True,612,,pesanan_baru,HIMA Kimia,Lanyard,120.0,2026-12-19,,,
+9028,True,693,,pesanan_baru,BEM FH,Jaket Angkatan,45.0,2027-01-20,,DP,
+9029,True,569,,pesanan_baru,Panitia Wisuda,ID Card,150.0,2027-01-12,12000.0,Lunas,
+9030,True,601,,pesanan_baru,Paguyuban Ojol,Kaos,20.0,2026-12-22,,,

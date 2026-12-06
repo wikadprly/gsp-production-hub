@@ -14,8 +14,9 @@ Contoh (dari folder ai-service, GEMINI_API_KEY diisi di .env):
     python scripts/evaluate_parsing.py --model gemini-3.5-flash-lite --prompt-version v1
     python scripts/evaluate_parsing.py --limit 10          # uji cepat
     python scripts/evaluate_parsing.py --ulang             # abaikan hasil lama, mulai dari awal
+    python scripts/evaluate_parsing.py --sampel data/synthetic/sampel_tantangan_30.csv
 
-Hasil disimpan di data/eval/prediksi_<model>_<prompt>.csv dan bisa dilanjutkan jika terputus
+Hasil disimpan di data/eval/prediksi_<model>_<prompt>.csv (sampel lain: ..._<nama sampel>.csv) dan bisa dilanjutkan jika terputus
 (misalnya karena kuota habis): baris yang sudah berhasil tidak dipanggil ulang.
 """
 
@@ -39,6 +40,7 @@ from app.services import parser_service  # noqa: E402
 
 FIELDS = ["tugas", "barang", "jumlah", "deadline", "harga", "pembayaran"]
 SEMUA = ["intent", *FIELDS]
+SAMPEL_DEFAULT = BASE / "data" / "synthetic" / "sampel_evaluasi_150.csv"
 
 
 def normal(field: str, value) -> str | None:
@@ -102,7 +104,8 @@ async def jalankan(args: argparse.Namespace) -> None:
     out_dir = BASE / "data" / "eval"
     out_dir.mkdir(parents=True, exist_ok=True)
     nama_model = settings.gemini_model.replace("/", "_")
-    out_file = out_dir / f"prediksi_{nama_model}_{settings.prompt_version}.csv"
+    akhiran = "" if args.sampel.resolve() == SAMPEL_DEFAULT.resolve() else f"_{args.sampel.stem}"
+    out_file = out_dir / f"prediksi_{nama_model}_{settings.prompt_version}{akhiran}.csv"
 
     lama = pd.read_csv(out_file) if out_file.exists() and not args.ulang else pd.DataFrame()
     selesai = set(lama.loc[lama["berhasil"], "id_chat"]) if len(lama) else set()
@@ -113,7 +116,7 @@ async def jalankan(args: argparse.Namespace) -> None:
     baru = []
     for i, row in enumerate(sisa.itertuples(index=False), 1):
         req = ParseOrderRequest(
-            teks=row.chat, sumber="whatsapp", tanggal_pesan=date.fromisoformat(row.tanggal_pesan)
+            teks=row.chat, sumber=getattr(row, "sumber", "whatsapp"), tanggal_pesan=date.fromisoformat(row.tanggal_pesan)
         )
         for percobaan in range(args.retry + 1):
             res = await parser_service.parse_order(req, settings)
@@ -151,7 +154,7 @@ async def jalankan(args: argparse.Namespace) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sampel", type=Path, default=BASE / "data" / "synthetic" / "sampel_evaluasi_150.csv")
+    ap.add_argument("--sampel", type=Path, default=SAMPEL_DEFAULT)
     ap.add_argument("--model", help="Override GEMINI_MODEL")
     ap.add_argument("--prompt-version", help="Override PROMPT_VERSION")
     ap.add_argument("--limit", type=int, help="Hanya N baris pertama (uji cepat)")

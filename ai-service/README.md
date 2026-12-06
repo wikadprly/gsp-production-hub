@@ -109,6 +109,7 @@ Dataset dari tim Data Science ada di `data/synthetic/`. Penjelasan kolomnya ada 
 | `gsp_chat_parsing_input.jsonl` | 3000 chat (`id_chat`, `chat`), ekspor dari `notebooks/Chat_Parsing.ipynb` |
 | `ground_truth_parsing.csv` | Kunci jawaban parsing untuk 3000 chat |
 | `sampel_evaluasi_150.csv` | 150 chat untuk evaluasi model |
+| `sampel_tantangan_30.csv` | 30 chat kasus sulit yang ditulis manual (`scripts/build_sampel_tantangan.py`) |
 
 **Cara kunci jawaban dibuat** (`scripts/build_ground_truth.py`):
 
@@ -130,9 +131,23 @@ python scripts/build_ground_truth.py          # buat ulang ground truth + sampel
 python scripts/evaluate_parsing.py --limit 5  # uji cepat 5 chat (butuh GEMINI_API_KEY)
 python scripts/evaluate_parsing.py            # evaluasi penuh 150 chat
 python scripts/evaluate_parsing.py --model gemini-3.5-flash-lite   # bandingkan model lain
+python scripts/build_sampel_tantangan.py      # buat ulang sampel tantangan
+python scripts/evaluate_parsing.py --sampel data/synthetic/sampel_tantangan_30.csv
 ```
 
-Prediksi tersimpan di `data/eval/prediksi_<model>_<prompt>.csv`. Jika proses terputus (misalnya
+**Sampel tantangan** melengkapi sampel 150 dengan kasus yang tidak ada di data sintetis:
+- pertanyaan produk, keluhan, dan pesan lain
+- harga (termasuk harga total) dan pembayaran
+- singkatan, typo, lusin, dan kodi
+- tanggal relatif dan pergantian tahun
+- barang di luar katalog dan pesanan dengan lebih dari satu barang
+- daftar nama, koreksi di tengah chat, dan baris Excel
+- instruksi tersembunyi di dalam pesan (prompt injection)
+
+Semua chat di sampel ini memakai tanggal pesan 2026-12-06.
+
+Prediksi tersimpan di `data/eval/prediksi_<model>_<prompt>.csv`. Untuk sampel lain, nama sampel
+ditambahkan di akhir nama file. Jika proses terputus (misalnya
 karena kuota habis), jalankan lagi perintah yang sama: baris yang sudah berhasil tidak dipanggil ulang.
 Skrip mencetak satu baris tabel siap tempel di bawah ini.
 
@@ -146,11 +161,20 @@ Definisi metrik:
 
 ## Perbandingan model
 
-Dievaluasi pada `data/synthetic/sampel_evaluasi_150.csv`.
+Analisis lengkap, termasuk grafik, hasil per kategori, dan penanda `field_tidak_yakin`, ada di
+`notebooks/Evaluasi_Parsing.ipynb`. Notebook ini hanya membaca CSV di `data/eval/` tanpa memanggil Gemini. Library
+untuk menjalankannya ada di `requirements-dev.txt`.
 
-| Model | Prompt | Berhasil | Intent | Tugas / Barang / Jumlah / Deadline | Exact match | Halusinasi | Latency rata-rata |
-|---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| Model | Prompt | Sampel | Berhasil | Intent | Tugas / Barang / Jumlah / Deadline | Exact match | Halusinasi | Latency rata-rata |
+|---|---|---|---|---|---|---|---|---|
+| gemini-3.5-flash-lite | v1 | 150 sintetis | 100.0% | 100.0% | 100.0% / 100.0% / 100.0% / 100.0% | 100.0% | 0.0% | 636 ms (p95 770 ms) |
+| gemini-3.5-flash-lite | v1 | 30 tantangan | 100.0% | 100.0% | 100.0% / 100.0% / 100.0% / 100.0% | 100.0% | 0.0% | 686 ms (p95 947 ms) |
+
+Dijalankan 6 Desember 2026. Di sampel tantangan, akurasi harga dan pembayaran juga 100%. Batasan:
+
+- Sampel 150 hanya berisi pesanan baru tanpa harga dan pembayaran. Sampel tantangan menutup celah ini, tetapi jumlahnya baru 30 chat.
+- Semua chat sintetis. Akurasi pada chat pelanggan asli kemungkinan lebih rendah.
+- `gemini-3.5-flash` belum bisa dibandingkan karena saat pengujian server Google berulang kali mengembalikan 503/504.
 
 ## Struktur
 
