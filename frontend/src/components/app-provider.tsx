@@ -354,7 +354,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const { order, riskService } = await ordersApi.reassessRisk(id);
         setRefreshKey((v) => v + 1);
         notify(
-          `Skor risiko ${id} diperbarui: ${order.riskScore}/100 (${order.risk}) · ${riskService?.modelVersion || "DS"}`,
+          `Skor risiko ${id} diperbarui: ${order.riskScore}/100 (${order.risk}) ? ${riskService?.modelVersion || "DS"}`,
         );
         return order;
       } catch (err) {
