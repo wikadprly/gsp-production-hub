@@ -1,3 +1,4 @@
+import "../src/config/env";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
@@ -479,22 +480,31 @@ function buildSampleItemDetails(
   orderId: string,
   quantity: number,
   completedRatio = 0,
+  productName = "Kemeja PDH Organisasi",
 ): Prisma.OrderItemDetailCreateManyInput[] {
-  const count = Math.min(quantity, 24);
+  const count = quantity;
   const completedThreshold = Math.ceil(count * Math.min(1, Math.max(0, completedRatio)));
   const completedAt = new Date();
   const sizes = ["S", "M", "L", "L", "XL"];
+  const isVest = productName.toLowerCase().includes("vest");
   return Array.from({ length: count }, (_, idx) => {
-    const fullName = FICTIONAL_NAMES[idx % FICTIONAL_NAMES.length];
+    const baseName = FICTIONAL_NAMES[idx % FICTIONAL_NAMES.length];
+    const cycle = Math.floor(idx / FICTIONAL_NAMES.length);
+    const fullName = cycle === 0 ? baseName : `${baseName} #${cycle + 1}`;
     const isCompleted = idx < completedThreshold;
     return {
       orderId,
       sortOrder: idx + 1,
       recipientName: fullName,
       size: sizes[idx % sizes.length],
-      sleeve: idx % 3 === 0 ? SleeveType.PANJANG : SleeveType.PENDEK,
-      nameTag: idx % 4 === 0 ? fullName.split(" ")[0].toUpperCase() : null,
-      logoPosition: idx % 6 === 0 ? "Dada kanan" : idx % 3 === 0 ? "Lengan" : "Dada kiri",
+      sleeve: isVest ? SleeveType.PENDEK : idx % 3 === 0 ? SleeveType.PANJANG : SleeveType.PENDEK,
+      nameTag: idx % 4 === 0 ? baseName.split(" ")[0].toUpperCase() : null,
+      logoPosition:
+        idx % 6 === 0
+          ? "Dada kanan"
+          : !isVest && idx % 3 === 0
+            ? "Lengan"
+            : "Dada kiri",
       extra: idx % 8 === 0 ? "Pin" : idx % 5 === 0 ? "Name tag" : null,
       notes: idx % 9 === 0 ? "Ukuran sudah dikonfirmasi" : null,
       isUncertain: false,
@@ -904,6 +914,7 @@ async function main() {
           saved.id,
           row.quantity,
           row.status === OrderStatus.PRODUKSI ? 0.4 : 0,
+          product.name,
         );
         sampleItemDetails.push(...sampleRows);
         const completedSample = sampleRows.filter((item) => item.isCompleted).length;

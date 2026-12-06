@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  APPAREL_SIZE_ORDER,
+  createBlankDetailRow,
+  getProductDetailConfig,
+} from "@/lib/product-config";
 import type { DetailRow } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
-
-const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
 type SortOption = "default" | "name" | "size" | "status";
 type StatusFilter = "Semua Status" | "Sudah Selesai" | "Belum Selesai";
@@ -11,42 +14,48 @@ export function DetailsEditor({
   rows,
   onChange,
   total,
+  product,
   showSummary = true,
   onAiPaste,
   showCompletion = false,
+  onSyncQuantity,
+  syncQuantityLabel,
 }: {
   rows: DetailRow[];
   onChange: (rows: DetailRow[]) => void;
   total: number;
+  product?: string;
   showSummary?: boolean;
   onAiPaste?: () => void;
   showCompletion?: boolean;
+  onSyncQuantity?: (nextQty: number) => void;
+  syncQuantityLabel?: string;
 }) {
+  const cfg = useMemo(() => getProductDetailConfig(product), [product]);
   const [deleteRow, setDeleteRow] = useState<DetailRow | null>(null);
   const [query, setQuery] = useState("");
-  const [sizeFilter, setSizeFilter] = useState("Semua Ukuran");
+  const [sizeFilter, setSizeFilter] = useState(cfg.sizeFilterAll);
   const [sleeveFilter, setSleeveFilter] = useState("Semua Lengan");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("Semua Status");
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const lastClickedRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    setSizeFilter(cfg.sizeFilterAll);
+    setSleeveFilter("Semua Lengan");
+  }, [cfg.sizeFilterAll, product]);
+
   const update = (id: string, key: keyof DetailRow, value: string) =>
     onChange(rows.map((row) => (row.id === id ? { ...row, [key]: value, uncertain: false } : row)));
-  const add = () =>
-    onChange([
-      ...rows,
-      {
-        id: `detail-${Date.now()}`,
-        name: "",
-        size: "M",
-        sleeve: "Pendek",
-        nameTag: "",
-        logo: "Tanpa logo",
-        extra: "",
-        notes: "",
-        completed: false,
-      },
-    ]);
+
+  const add = () => onChange([...rows, createBlankDetailRow(product)]);
+
+  const fillMissingRows = () => {
+    const missing = Math.max(0, total - rows.length);
+    if (missing <= 0 || missing > 50) return;
+    const extraRows = Array.from({ length: missing }, () => createBlankDetailRow(product));
+    onChange([...rows, ...extraRows]);
+  };
 
   const sizes = rows.reduce<Record<string, number>>((acc, row) => {
     if (row.size) acc[row.size] = (acc[row.size] || 0) + 1;
@@ -55,10 +64,10 @@ export function DetailsEditor({
 
   const availableSizes = useMemo(() => {
     const found = new Set(rows.map((row) => row.size).filter(Boolean));
-    return SIZE_ORDER.filter((size) => found.has(size)).concat(
-      [...found].filter((size) => !SIZE_ORDER.includes(size)),
-    );
-  }, [rows]);
+    const ordered = cfg.sizeOptions.filter((size) => found.has(size));
+    const extras = [...found].filter((size) => !cfg.sizeOptions.includes(size));
+    return [...ordered, ...extras];
+  }, [rows, cfg.sizeOptions]);
 
   const completedCount = rows.filter((row) => row.completed).length;
 
@@ -68,11 +77,13 @@ export function DetailsEditor({
       .map((row, index) => ({ row, index }))
       .filter(({ row }) => {
         if (keyword) {
-          const haystack = `${row.name} ${row.nameTag} ${row.notes}`.toLowerCase();
+          const haystack = `${row.name} ${row.nameTag} ${row.notes} ${row.size}`.toLowerCase();
           if (!haystack.includes(keyword)) return false;
         }
-        if (sizeFilter !== "Semua Ukuran" && row.size !== sizeFilter) return false;
-        if (sleeveFilter !== "Semua Lengan" && row.sleeve !== sleeveFilter) return false;
+        if (sizeFilter !== cfg.sizeFilterAll && row.size !== sizeFilter) return false;
+        if (cfg.hasSleeve && sleeveFilter !== "Semua Lengan" && row.sleeve !== sleeveFilter) {
+          return false;
+        }
         if (statusFilter === "Sudah Selesai" && !row.completed) return false;
         if (statusFilter === "Belum Selesai" && row.completed) return false;
         return true;
@@ -82,15 +93,16 @@ export function DetailsEditor({
       filtered.sort((a, b) => a.row.name.localeCompare(b.row.name, "id", { sensitivity: "base" }));
     } else if (sortBy === "size") {
       filtered.sort((a, b) => {
-        const ai = SIZE_ORDER.indexOf(a.row.size);
-        const bi = SIZE_ORDER.indexOf(b.row.size);
+        const order = cfg.hasApparelSize ? APPAREL_SIZE_ORDER : cfg.sizeOptions;
+        const ai = order.indexOf(a.row.size);
+        const bi = order.indexOf(b.row.size);
         return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi) || a.index - b.index;
       });
     } else if (sortBy === "status") {
       filtered.sort((a, b) => Number(Boolean(a.row.completed)) - Number(Boolean(b.row.completed)));
     }
     return filtered;
-  }, [rows, query, sizeFilter, sleeveFilter, statusFilter, sortBy]);
+  }, [rows, query, sizeFilter, sleeveFilter, statusFilter, sortBy, cfg]);
 
   useEffect(() => {
     lastClickedRef.current = null;
@@ -119,7 +131,10 @@ export function DetailsEditor({
   };
 
   const allVisibleCompleted = visible.length > 0 && visible.every((item) => item.row.completed);
-  const columnCount = showCompletion ? 10 : 9;
+  const safeTotal = Number.isFinite(total) && total > 0 ? total : 0;
+  const isOverflow = safeTotal > 0 && rows.length > safeTotal;
+  const isPartial = safeTotal > 0 && rows.length > 0 && rows.length < safeTotal;
+  const showEmptyGarmentNotice = safeTotal > 0 && rows.length === 0 && cfg.hasApparelSize;
 
   return (
     <div className="details-editor">
@@ -128,10 +143,10 @@ export function DetailsEditor({
           <div className="detail-tools">
             <div>
               <b>
-                {rows.length} dari {total || 0} item terisi
-                {showCompletion && ` · ${completedCount} selesai`}
+                {rows.length} dari {safeTotal} item terisi
+                {showCompletion && rows.length > 0 && ` · ${completedCount} selesai`}
               </b>
-              <span>Rincian nama, ukuran, dan kebutuhan produksi.</span>
+              <span>{cfg.sectionSubtitle}</span>
             </div>
             <div>
               {onAiPaste && (
@@ -146,18 +161,72 @@ export function DetailsEditor({
               </button>
             </div>
           </div>
-          {rows.length !== total && (
+
+          {isOverflow && (
+            <div className="detail-count-warning is-error" role="alert">
+              <Icon name="bell" />
+              <span>
+                <b>Jumlah rincian melebihi jumlah pesanan ({rows.length} &gt; {safeTotal} pcs)</b>
+                Rincian tidak boleh lebih banyak dari total pesanan. Kurangi {rows.length - safeTotal}{" "}
+                baris atau samakan jumlah pesanan menjadi {rows.length} pcs.
+              </span>
+              {onSyncQuantity && (
+                <button
+                  type="button"
+                  className="secondary-btn detail-sync-btn"
+                  onClick={() => onSyncQuantity(rows.length)}
+                >
+                  {syncQuantityLabel || `Samakan jumlah jadi ${rows.length} pcs`}
+                </button>
+              )}
+            </div>
+          )}
+
+          {isPartial && (
             <div className="detail-count-warning">
               <Icon name="bell" />
               <span>
                 <b>Jumlah rincian belum sesuai jumlah pesanan</b>
-                Saat ini {rows.length} rincian dari total {total || 0} pcs.
+                Saat ini baru {rows.length} dari {safeTotal} pcs terisi ({safeTotal - rows.length}{" "}
+                pcs belum dirinci).
+              </span>
+              <div className="detail-warning-actions">
+                {safeTotal - rows.length <= 50 && (
+                  <button
+                    type="button"
+                    className="secondary-btn detail-sync-btn"
+                    onClick={fillMissingRows}
+                  >
+                    + Lengkapi {safeTotal - rows.length} baris
+                  </button>
+                )}
+                {onSyncQuantity && (
+                  <button
+                    type="button"
+                    className="secondary-btn detail-sync-btn"
+                    onClick={() => onSyncQuantity(rows.length)}
+                  >
+                    {syncQuantityLabel || `Samakan jadi ${rows.length} pcs`}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {showEmptyGarmentNotice && (
+            <div className="detail-count-warning is-info">
+              <Icon name="bell" />
+              <span>
+                <b>Rincian per orang belum diisi</b>
+                Pesanan berjumlah {safeTotal} pcs. Anda dapat mengisi rincian sekarang atau nanti
+                di halaman detail pesanan.
               </span>
             </div>
           )}
+
           {!!rows.length && (
             <div className="size-summary">
-              <span>Rekap ukuran</span>
+              <span>{cfg.summaryLabel}</span>
               {Object.entries(sizes).map(([size, count]) => (
                 <b key={size}>
                   {size}: {count}
@@ -174,28 +243,30 @@ export function DetailsEditor({
           className="detail-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama / name tag..."
+          placeholder={`Cari ${cfg.nameLabel.toLowerCase()} / ${cfg.nameTagLabel.toLowerCase()}...`}
           aria-label="Cari rincian"
         />
         <select
           value={sizeFilter}
           onChange={(e) => setSizeFilter(e.target.value)}
-          aria-label="Filter ukuran"
+          aria-label={`Filter ${cfg.sizeLabel.toLowerCase()}`}
         >
-          <option>Semua Ukuran</option>
+          <option>{cfg.sizeFilterAll}</option>
           {availableSizes.map((size) => (
             <option key={size}>{size}</option>
           ))}
         </select>
-        <select
-          value={sleeveFilter}
-          onChange={(e) => setSleeveFilter(e.target.value)}
-          aria-label="Filter lengan"
-        >
-          <option>Semua Lengan</option>
-          <option>Pendek</option>
-          <option>Panjang</option>
-        </select>
+        {cfg.hasSleeve && (
+          <select
+            value={sleeveFilter}
+            onChange={(e) => setSleeveFilter(e.target.value)}
+            aria-label="Filter lengan"
+          >
+            <option>Semua Lengan</option>
+            <option>Pendek</option>
+            <option>Panjang</option>
+          </select>
+        )}
         {showCompletion && (
           <select
             value={statusFilter}
@@ -214,7 +285,7 @@ export function DetailsEditor({
         >
           <option value="default">Urutan Asli</option>
           <option value="name">Nama A-Z</option>
-          <option value="size">Ukuran</option>
+          <option value="size">{cfg.sizeLabel}</option>
           {showCompletion && <option value="status">Status Selesai</option>}
         </select>
         {showCompletion && (
@@ -247,12 +318,12 @@ export function DetailsEditor({
           <thead>
             <tr>
               <th>No</th>
-              <th>Nama</th>
-              <th>Ukuran</th>
-              <th>Lengan</th>
-              <th>Nama di Baju / Name Tag</th>
-              <th>Logo / Bordir</th>
-              <th>Tambahan</th>
+              <th>{cfg.nameLabel}</th>
+              <th>{cfg.sizeLabel}</th>
+              {cfg.hasSleeve && <th>Lengan</th>}
+              <th>{cfg.nameTagLabel}</th>
+              {cfg.hasLogoPosition && <th>{cfg.logoLabel}</th>}
+              <th>{cfg.extraLabel}</th>
               <th>Catatan</th>
               {showCompletion && (
                 <th className="done-cell">
@@ -274,94 +345,113 @@ export function DetailsEditor({
             </tr>
           </thead>
           <tbody>
-            {visible.map(({ row, index }, position) => (
-              <tr
-                key={row.id}
-                className={`${row.uncertain ? "uncertain-row" : ""} ${
-                  row.completed ? "completed-row" : ""
-                }`}
-              >
-                <td>{index + 1}</td>
-                <td>
-                  <input
-                    aria-label={`Nama baris ${index + 1}`}
-                    value={row.name}
-                    onChange={(e) => update(row.id, "name", e.target.value)}
-                    placeholder="Nama lengkap"
-                  />
-                  {row.uncertain && <span className="inline-check">Perlu dicek</span>}
-                </td>
-                <td>
-                  <select value={row.size} onChange={(e) => update(row.id, "size", e.target.value)}>
-                    {["XS", "S", "M", "L", "XL", "XXL", "XXXL"].map((size) => (
-                      <option key={size}>{size}</option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <select
-                    value={row.sleeve}
-                    onChange={(e) => update(row.id, "sleeve", e.target.value)}
-                  >
-                    <option>Pendek</option>
-                    <option>Panjang</option>
-                  </select>
-                </td>
-                <td>
-                  <input
-                    value={row.nameTag}
-                    onChange={(e) => update(row.id, "nameTag", e.target.value)}
-                    placeholder="Opsional"
-                  />
-                </td>
-                <td>
-                  <select value={row.logo} onChange={(e) => update(row.id, "logo", e.target.value)}>
-                    {["Dada kiri", "Dada kanan", "Lengan", "Punggung", "Tanpa logo"].map((logo) => (
-                      <option key={logo}>{logo}</option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <input
-                    value={row.extra}
-                    onChange={(e) => update(row.id, "extra", e.target.value)}
-                    placeholder="Pin, lanyard..."
-                  />
-                </td>
-                <td>
-                  <input
-                    value={row.notes}
-                    onChange={(e) => update(row.id, "notes", e.target.value)}
-                    placeholder="Catatan"
-                  />
-                </td>
-                {showCompletion && (
-                  <td className="done-cell">
-                    <label className="done-toggle">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(row.completed)}
-                        onChange={(e) =>
-                          toggleCompletion(position, (e.nativeEvent as MouseEvent).shiftKey)
-                        }
-                        aria-label={`Tandai ${row.name || `baris ${index + 1}`} selesai`}
-                        title="Klik untuk toggle, Shift+klik untuk rentang"
-                      />
-                    </label>
+            {visible.map(({ row, index }, position) => {
+              const rowSizeOptions = cfg.sizeOptions.includes(row.size)
+                ? cfg.sizeOptions
+                : [row.size, ...cfg.sizeOptions].filter(Boolean);
+              const rowLogoOptions = cfg.logoOptions.includes(row.logo)
+                ? cfg.logoOptions
+                : [row.logo, ...cfg.logoOptions].filter(Boolean);
+
+              return (
+                <tr
+                  key={row.id}
+                  className={`${row.uncertain ? "uncertain-row" : ""} ${
+                    row.completed ? "completed-row" : ""
+                  }`}
+                >
+                  <td>{index + 1}</td>
+                  <td>
+                    <input
+                      aria-label={`${cfg.nameLabel} baris ${index + 1}`}
+                      value={row.name}
+                      onChange={(e) => update(row.id, "name", e.target.value)}
+                      placeholder={cfg.namePlaceholder}
+                    />
+                    {row.uncertain && <span className="inline-check">Perlu dicek</span>}
                   </td>
-                )}
-                <td>
-                  <button
-                    type="button"
-                    className="inline-delete"
-                    onClick={() => setDeleteRow(row)}
-                    aria-label={`Hapus rincian ${row.name}`}
-                  >
-                    <Icon name="trash" size={16} />
-                  </button>
-                </td>
-              </tr>
-            ))}
+                  <td>
+                    <select
+                      value={row.size}
+                      onChange={(e) => update(row.id, "size", e.target.value)}
+                    >
+                      {rowSizeOptions.map((size) => (
+                        <option key={size}>{size}</option>
+                      ))}
+                    </select>
+                  </td>
+                  {cfg.hasSleeve && (
+                    <td>
+                      <select
+                        value={row.sleeve}
+                        onChange={(e) => update(row.id, "sleeve", e.target.value)}
+                      >
+                        <option>Pendek</option>
+                        <option>Panjang</option>
+                      </select>
+                    </td>
+                  )}
+                  <td>
+                    <input
+                      value={row.nameTag}
+                      onChange={(e) => update(row.id, "nameTag", e.target.value)}
+                      placeholder={cfg.nameTagPlaceholder}
+                    />
+                  </td>
+                  {cfg.hasLogoPosition && (
+                    <td>
+                      <select
+                        value={row.logo}
+                        onChange={(e) => update(row.id, "logo", e.target.value)}
+                      >
+                        {rowLogoOptions.map((logo) => (
+                          <option key={logo}>{logo}</option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
+                  <td>
+                    <input
+                      value={row.extra}
+                      onChange={(e) => update(row.id, "extra", e.target.value)}
+                      placeholder={cfg.extraPlaceholder}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      value={row.notes}
+                      onChange={(e) => update(row.id, "notes", e.target.value)}
+                      placeholder="Catatan"
+                    />
+                  </td>
+                  {showCompletion && (
+                    <td className="done-cell">
+                      <label className="done-toggle">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(row.completed)}
+                          onChange={(e) =>
+                            toggleCompletion(position, (e.nativeEvent as MouseEvent).shiftKey)
+                          }
+                          aria-label={`Tandai ${row.name || `baris ${index + 1}`} selesai`}
+                          title="Klik untuk toggle, Shift+klik untuk rentang"
+                        />
+                      </label>
+                    </td>
+                  )}
+                  <td>
+                    <button
+                      type="button"
+                      className="inline-delete"
+                      onClick={() => setDeleteRow(row)}
+                      aria-label={`Hapus rincian ${row.name}`}
+                    >
+                      <Icon name="trash" size={16} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {rows.length > 0 && visible.length === 0 && (
@@ -372,7 +462,7 @@ export function DetailsEditor({
               className="secondary-btn"
               onClick={() => {
                 setQuery("");
-                setSizeFilter("Semua Ukuran");
+                setSizeFilter(cfg.sizeFilterAll);
                 setSleeveFilter("Semua Lengan");
                 setStatusFilter("Semua Status");
                 setSortBy("default");
@@ -384,7 +474,7 @@ export function DetailsEditor({
         )}
         {!rows.length && (
           <div className="details-empty">
-            <p>Rincian per orang belum diisi. Anda dapat melengkapinya nanti.</p>
+            <p>{cfg.emptyText}</p>
             <button type="button" className="secondary-btn" onClick={add}>
               <Icon name="plus" />
               Tambah Baris Pertama

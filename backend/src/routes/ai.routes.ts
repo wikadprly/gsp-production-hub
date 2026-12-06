@@ -90,12 +90,12 @@ router.post(
   validateBody(aiParseNamesSchema),
   async (req, res, next) => {
     try {
-      const { text } = req.body as { text: string };
-      const rows = parseNameListText(text);
+      const { text, product } = req.body as { text: string; product?: string };
+      const rows = parseNameListText(text, product);
       if (rows.length === 0) {
         next(
           unprocessable(
-            "Belum ada baris nama + ukuran/lengan yang dikenali. Contoh format: '1. Lia M pendek'.",
+            "Belum ada baris nama yang dikenali. Pastikan tiap penerima dipisahkan per baris.",
           ),
         );
         return;

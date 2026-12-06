@@ -19,7 +19,11 @@ export function OrdersPage({
 }: {
   refreshKey: number;
   navigate: (p: Page, id?: string) => void;
-  onStatus: (id: string, s: Status) => Promise<Order | null>;
+  onStatus: (
+    id: string,
+    s: Status,
+    meta?: { from?: Status; customer?: string },
+  ) => Promise<Order | null>;
   onDelete: (o: Order) => void;
   preset: "Minggu ini" | "Terlambat" | null;
   onClearPreset: () => void;
@@ -160,8 +164,11 @@ export function OrdersPage({
         ) : items.length ? (
           <OrderTable
             orders={items}
-            onStatus={(id, nextStatus) => {
-              void onStatus(id, nextStatus);
+            onStatus={(order, nextStatus) => {
+              void onStatus(order.id, nextStatus, {
+                from: order.status,
+                customer: order.customer,
+              });
             }}
             onOpen={(id) => navigate("detail", id)}
             onDelete={onDelete}

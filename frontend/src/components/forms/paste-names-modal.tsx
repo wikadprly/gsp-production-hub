@@ -1,17 +1,21 @@
 import { useState } from "react";
 import { aiApi } from "@/lib/api";
 import { extractApiError } from "@/lib/api-client";
+import { getProductDetailConfig } from "@/lib/product-config";
 import type { DetailRow } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 import { Field } from "@/components/ui/field";
 
 export function PasteNamesModal({
+  product,
   onClose,
   onApply,
 }: {
+  product?: string;
   onClose: () => void;
   onApply: (rows: DetailRow[]) => void;
 }) {
+  const cfg = getProductDetailConfig(product);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -21,7 +25,7 @@ export function PasteNamesModal({
     setLoading(true);
     setError("");
     try {
-      const rows = await aiApi.parseNames(text);
+      const rows = await aiApi.parseNames(text, product);
       if (!rows.length) {
         setError("Belum ada baris nama yang dikenali.");
         return;
@@ -45,7 +49,7 @@ export function PasteNamesModal({
         <div className="modal-head">
           <div>
             <h2>Tempel Daftar Nama</h2>
-            <p>Salin daftar mentah dari WhatsApp atau Excel.</p>
+            <p>{cfg.pasteHint}</p>
           </div>
           <button onClick={onClose} aria-label="Tutup">
             ×
@@ -72,9 +76,7 @@ export function PasteNamesModal({
               setText(e.target.value);
               setError("");
             }}
-            placeholder={
-              "Contoh:\n1. Lia Prameswari M pendek\n2. Ira Anindita XL panjang\n3. Dimas Pratama L pendek, name tag DIMAS"
-            }
+            placeholder={cfg.pasteExample}
           />
         </Field>
         <div className="form-actions">

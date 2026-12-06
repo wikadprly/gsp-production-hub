@@ -3,6 +3,7 @@ import { MessageIntent } from "@prisma/client";
 import { env } from "../config/env";
 import { serviceUnavailable } from "./http-error";
 import { INTENT_TO_LABEL } from "./order-mapper";
+import { getProductDetailProfile } from "./product-config";
 import type { DetailRow, MessageIntentLabel, ServiceMode } from "./types";
 
 export type ParsedOrderResult = {
@@ -240,9 +241,53 @@ function extractCustomer(text: string): string {
   return "";
 }
 
-export function parseNameListText(text: string): DetailRow[] {
+export function parseNameListText(text: string, productName?: string): DetailRow[] {
   const rows: DetailRow[] = [];
+  const profile = getProductDetailProfile(productName);
   const normalized = text.replace(/\s+dan\s+/gi, ", ").replace(/\r\n/g, "\n");
+
+  if (!profile.hasApparelSize) {
+    const lines = text
+      .replace(/\r\n/g, "\n")
+      .split(/\n|;/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    for (const line of lines) {
+      const cleaned = line.replace(/^\d+[.)]\s*/, "").replace(/^[-•*]\s*/, "").trim();
+      if (!cleaned) continue;
+
+      const parts = cleaned
+        .split(/\s+[-–|]\s+|\s*,\s*/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const namePart = parts[0] || "";
+      if (!namePart || namePart.length > 80) continue;
+
+      const rest = parts.slice(1);
+      const matchedSpec = rest.find((part) =>
+        profile.sizeOptions.some((opt) => opt.toLowerCase() === part.toLowerCase()),
+      );
+      const otherParts = rest.filter((part) => part !== matchedSpec);
+
+      rows.push({
+        id: `ai-row-${Date.now()}-${rows.length + 1}`,
+        name: namePart,
+        size: matchedSpec
+          ? profile.sizeOptions.find((opt) => opt.toLowerCase() === matchedSpec.toLowerCase()) ||
+            profile.defaultSize
+          : profile.defaultSize,
+        sleeve: "Pendek",
+        nameTag: otherParts[0] || "",
+        logo: "Tanpa logo",
+        extra: otherParts[1] || "",
+        notes: otherParts.slice(2).join(", "),
+        uncertain: false,
+      });
+    }
+
+    return rows;
+  }
 
   const candidates = normalized
     .split(/\n|,(?=\s*(?:\d+[.)]\s*)?[A-Za-z])/)
@@ -273,10 +318,15 @@ export function parseNameListText(text: string): DetailRow[] {
     const logoMatch = cleaned.match(/\b(dada\s+kiri|dada\s+kanan|lengan|punggung|tanpa\s+logo)\b/i);
     const extraMatch = cleaned.match(/\b(pin|lanyard|id\s*card)\b/i);
 
-    const size = sizeMatch ? sizeMatch[1].toUpperCase() : "M";
-    const sleeve =
-      sleeveMatch && sleeveMatch[1].toLowerCase() === "panjang" ? "Panjang" : "Pendek";
-    const uncertain = !sizeMatch || !sleeveMatch;
+    const size = sizeMatch ? sizeMatch[1].toUpperCase() : profile.defaultSize;
+    const sleeve = !profile.hasSleeve
+      ? "Pendek"
+      : sleeveMatch && sleeveMatch[1].toLowerCase() === "panjang"
+        ? "Panjang"
+        : sleeveMatch
+          ? "Pendek"
+          : profile.defaultSleeve;
+    const uncertain = !sizeMatch || (profile.hasSleeve && !sleeveMatch);
 
     rows.push({
       id: `ai-row-${Date.now()}-${rows.length + 1}`,
@@ -290,9 +340,13 @@ export function parseNameListText(text: string): DetailRow[] {
           : "",
       logo: logoMatch
         ? logoMatch[1].charAt(0).toUpperCase() + logoMatch[1].slice(1).toLowerCase()
-        : "Dada kiri",
+        : profile.defaultLogo,
       extra: extraMatch ? extraMatch[1] : "",
-      notes: uncertain ? "Ukuran atau lengan belum disebutkan lengkap" : "",
+      notes: uncertain
+        ? profile.hasSleeve
+          ? "Ukuran atau lengan belum disebutkan lengkap"
+          : "Ukuran belum disebutkan lengkap"
+        : "",
       uncertain,
     });
   }
@@ -376,7 +430,9 @@ export function parseOrderTextLocally(
 
   const customer = extractCustomer(text);
   const product = extractProduct(text);
-  const details = parseNameListText(text);
+  const details = product && !getProductDetailProfile(product).hasApparelSize
+    ? []
+    : parseNameListText(text, product);
   const qtyFromText = extractQuantity(text);
   const quantity = qtyFromText ?? (details.length > 0 ? details.length : null);
   const deadline = extractDeadline(text);

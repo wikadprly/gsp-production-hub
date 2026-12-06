@@ -3,13 +3,16 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { authApi, ordersApi, productsApi } from "@/lib/api";
 import { extractApiError } from "@/lib/api-client";
+import { STATUSES } from "@/lib/constants";
 import type { OrderFormValues } from "@/lib/order-form";
+import type { PendingStatusChange } from "@/components/overlays/status-confirm-modal";
 import type {
   AuthUser,
   DetailRow,
@@ -34,19 +37,31 @@ type AppContextValue = {
   guideOpen: boolean;
   deleteOrder: Order | null;
   deleting: boolean;
+  pendingStatus: PendingStatusChange | null;
+  statusUpdating: boolean;
   toast: ToastState | null;
   navigate: (page: Page, id?: string) => void;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   notify: (message: string, type?: "success" | "error" | "info") => void;
   triggerRefresh: () => void;
-  statusChange: (id: string, status: Status) => Promise<Order | null>;
+  statusChange: (
+    id: string,
+    status: Status,
+    meta?: { from?: Status; customer?: string },
+  ) => Promise<Order | null>;
+  cancelStatusChange: () => void;
+  confirmStatusChange: (note?: string) => Promise<void>;
   saveOrder: (
     data: OrderFormValues,
     details: DetailRow[],
     openDetail?: boolean,
   ) => Promise<Order | null>;
-  updateDetails: (id: string, details: DetailRow[]) => Promise<Order | null>;
+  updateDetails: (
+    id: string,
+    details: DetailRow[],
+    syncQuantity?: boolean,
+  ) => Promise<Order | null>;
   updateOrderMeta: (
     id: string,
     patch: { paymentStatus?: PaymentStatusLabel; remaining?: number; notes?: string; design?: string },
@@ -88,6 +103,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [deleteOrder, setDeleteOrder] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState<PendingStatusChange | null>(null);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const statusResolverRef = useRef<((order: Order | null) => void) | null>(null);
   const [orderPreset, setOrderPreset] = useState<OrderPreset>(null);
   const [aiDraft, setAiDraft] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -187,19 +205,70 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [notify, routerNavigate]);
 
   const statusChange = useCallback(
-    async (id: string, status: Status): Promise<Order | null> => {
-      notify(`Memperbarui status ${id}...`, "info");
-      try {
-        const { order } = await ordersApi.updateStatus(id, status);
-        setRefreshKey((v) => v + 1);
-        notify(`Status ${id} berhasil diperbarui ke ${status}`);
-        return order;
-      } catch (err) {
-        notify(extractApiError(err, "Gagal memperbarui status pesanan."), "error");
+    async (
+      id: string,
+      status: Status,
+      meta?: { from?: Status; customer?: string },
+    ): Promise<Order | null> => {
+      const from = meta?.from ?? "Pengajuan";
+      if (meta?.from && STATUSES.indexOf(status) <= STATUSES.indexOf(meta.from)) {
+        notify("Status hanya dapat maju ke tahap berikutnya.", "error");
         return null;
       }
+
+      if (statusResolverRef.current) {
+        statusResolverRef.current(null);
+        statusResolverRef.current = null;
+      }
+
+      return new Promise<Order | null>((resolve) => {
+        statusResolverRef.current = resolve;
+        setPendingStatus({
+          id,
+          customer: meta?.customer,
+          from,
+          to: status,
+        });
+      });
     },
     [notify],
+  );
+
+  const cancelStatusChange = useCallback(() => {
+    if (statusUpdating) return;
+    setPendingStatus(null);
+    if (statusResolverRef.current) {
+      statusResolverRef.current(null);
+      statusResolverRef.current = null;
+    }
+  }, [statusUpdating]);
+
+  const confirmStatusChange = useCallback(
+    async (note?: string) => {
+      if (!pendingStatus || statusUpdating) return;
+      const target = pendingStatus;
+      setStatusUpdating(true);
+      try {
+        const { order } = await ordersApi.updateStatus(target.id, target.to, note);
+        setPendingStatus(null);
+        setRefreshKey((v) => v + 1);
+        notify(`Status ${target.id} berhasil diperbarui ke ${target.to}`);
+        if (statusResolverRef.current) {
+          statusResolverRef.current(order);
+          statusResolverRef.current = null;
+        }
+      } catch (err) {
+        notify(extractApiError(err, "Gagal memperbarui status pesanan."), "error");
+        setPendingStatus(null);
+        if (statusResolverRef.current) {
+          statusResolverRef.current(null);
+          statusResolverRef.current = null;
+        }
+      } finally {
+        setStatusUpdating(false);
+      }
+    },
+    [pendingStatus, statusUpdating, notify],
   );
 
   const saveOrder = useCallback(
@@ -238,11 +307,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const updateDetails = useCallback(
-    async (id: string, details: DetailRow[]): Promise<Order | null> => {
+    async (id: string, details: DetailRow[], syncQuantity = false): Promise<Order | null> => {
       try {
-        const order = await ordersApi.updateItems(id, details);
+        const order = await ordersApi.updateItems(id, details, syncQuantity);
         setRefreshKey((v) => v + 1);
-        notify("Rincian per orang berhasil disimpan");
+        notify(
+          syncQuantity
+            ? `Rincian disimpan & jumlah pesanan disesuaikan menjadi ${order.quantity} pcs`
+            : "Rincian pesanan berhasil disimpan",
+        );
         return order;
       } catch (err) {
         notify(extractApiError(err, "Gagal menyimpan rincian pesanan."), "error");
@@ -325,6 +398,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     guideOpen,
     deleteOrder,
     deleting,
+    pendingStatus,
+    statusUpdating,
     toast,
     navigate,
     login,
@@ -332,6 +407,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     notify,
     triggerRefresh,
     statusChange,
+    cancelStatusChange,
+    confirmStatusChange,
     saveOrder,
     updateDetails,
     updateOrderMeta,

@@ -121,14 +121,16 @@ function OrderDetailRoute() {
       error={error}
       onRetry={() => void loadOrder()}
       navigate={navigate}
-      onStatus={async (orderId, status) => {
-        const updated = await statusChange(orderId, status);
+      onStatus={async (orderId, status, meta) => {
+        const updated = await statusChange(orderId, status, meta);
         if (updated) setOrder(updated);
+        return updated;
       }}
       onDelete={setDeleteOrder}
-      onDetails={async (orderId, details) => {
-        const updated = await updateDetails(orderId, details);
+      onDetails={async (orderId, details, syncQuantity) => {
+        const updated = await updateDetails(orderId, details, syncQuantity);
         if (updated) setOrder(updated);
+        return updated;
       }}
       onPaymentStatus={async (orderId, paymentStatus) => {
         const updated = await updateOrderMeta(orderId, { paymentStatus });

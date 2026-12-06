@@ -5,6 +5,7 @@ import { Login } from "@/components/auth/login";
 import { Sidebar, MobileNav, Header } from "@/components/layout/nav";
 import { GuideModal } from "@/components/overlays/guide-modal";
 import { ConfirmModal } from "@/components/overlays/confirm-modal";
+import { StatusConfirmModal } from "@/components/overlays/status-confirm-modal";
 import { Toast } from "@/components/overlays/toast";
 import type { Page } from "@/lib/types";
 
@@ -35,6 +36,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
     deleting,
     setDeleteOrder,
     confirmDelete,
+    pendingStatus,
+    statusUpdating,
+    cancelStatusChange,
+    confirmStatusChange,
     toast,
   } = useApp();
 
@@ -72,6 +77,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
             if (!deleting) setDeleteOrder(null);
           }}
           onConfirm={confirmDelete}
+        />
+      )}
+      {pendingStatus && (
+        <StatusConfirmModal
+          pending={pendingStatus}
+          loading={statusUpdating}
+          onCancel={cancelStatusChange}
+          onConfirm={(note) => void confirmStatusChange(note)}
         />
       )}
       {toast && <Toast {...toast} />}

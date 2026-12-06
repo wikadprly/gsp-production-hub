@@ -20,7 +20,7 @@ export const detailRowSchema = Joi.object({
     "string.empty": "Nama penerima pada rincian wajib diisi.",
     "any.required": "Nama penerima pada rincian wajib diisi.",
   }),
-  size: Joi.string().trim().min(1).max(20).default("M"),
+  size: Joi.string().trim().min(1).max(40).default("M"),
   sleeve: Joi.string().valid("Pendek", "Panjang").default("Pendek"),
   nameTag: Joi.string().trim().allow("").max(80).default(""),
   logo: Joi.string().trim().allow("").max(80).default("Tanpa logo"),
@@ -101,6 +101,7 @@ export const updateOrderItemsSchema = Joi.object({
   details: Joi.array().items(detailRowSchema).required().messages({
     "any.required": "Daftar rincian per orang wajib dikirim.",
   }),
+  syncQuantity: Joi.boolean().default(false),
 });
 
 export const ordersListQuerySchema = Joi.object({
@@ -134,6 +135,7 @@ export const aiParseNamesSchema = Joi.object({
     "string.min": "Daftar nama terlalu pendek (minimal 3 karakter).",
     "any.required": "Daftar nama wajib diisi.",
   }),
+  product: Joi.string().trim().allow("").max(100).optional(),
 });
 
 export const aiLogsQuerySchema = Joi.object({

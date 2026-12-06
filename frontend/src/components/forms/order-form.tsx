@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { formatCurrency } from "@/lib/format";
 import { PAYMENT_STATUSES, PRODUCTS } from "@/lib/constants";
+import { getProductDetailConfig, normalizeRowsForProduct } from "@/lib/product-config";
 import type { DetailRow, PaymentStatusLabel, ProductItem } from "@/lib/types";
 import { blankOrderForm, type OrderFormValues } from "@/lib/order-form";
 import { Icon } from "@/components/ui/icon";
@@ -34,9 +35,14 @@ export function OrderForm({
 
   const productOptions =
     products && products.length > 0 ? products.map((p) => p.name) : PRODUCTS;
+  const productCfg = getProductDetailConfig(data.product);
 
-  const update = (key: keyof OrderFormValues, value: string) =>
+  const update = (key: keyof OrderFormValues, value: string) => {
     setData((v) => ({ ...v, [key]: value }));
+    if (key === "product" && details.length > 0) {
+      setDetails((rows) => normalizeRowsForProduct(rows, value));
+    }
+  };
 
   useEffect(() => {
     if (autoQuantity && details.length > 0) {
@@ -47,9 +53,17 @@ export function OrderForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: Record<string, string> = {};
+    const qtyNum = Number(data.quantity);
     if (!data.customer.trim()) next.customer = "Nama pemesan wajib diisi.";
     if (!data.product) next.product = "Pilih jenis produk.";
-    if (!data.quantity || Number(data.quantity) < 1) next.quantity = "Jumlah minimal 1 pcs.";
+    if (!data.quantity || qtyNum < 1) next.quantity = "Jumlah minimal 1 pcs.";
+    if (details.length > 0 && qtyNum > 0 && details.length > qtyNum) {
+      next.quantity = `Jumlah (${qtyNum} pcs) lebih kecil dari total baris rincian (${details.length} item). Samakan jumlah atau kurangi baris rincian.`;
+    }
+    const emptyNameIdx = details.findIndex((r) => !r.name.trim());
+    if (emptyNameIdx !== -1) {
+      next.details = `Nama pada baris rincian ke-${emptyNameIdx + 1} wajib diisi.`;
+    }
     if (!data.received) next.received = "Tanggal masuk wajib diisi.";
     if (!data.deadline) next.deadline = "Tenggat wajib diisi.";
     if (data.deadline && data.received && data.deadline < data.received)
@@ -59,7 +73,7 @@ export function OrderForm({
 
     setSubmitting(true);
     try {
-      await onSave(data, details);
+      await onSave(data, normalizeRowsForProduct(details, data.product));
     } finally {
       setSubmitting(false);
     }
@@ -190,15 +204,29 @@ export function OrderForm({
       <div className="form-details-section">
         <div className="section-label">
           <div>
-            <h3>Rincian per Orang</h3>
-            <p>Opsional. Pesanan tetap dapat disimpan dan rincian dilengkapi nanti.</p>
+            <h3>{productCfg.sectionTitle}</h3>
+            <p>{productCfg.sectionSubtitle}</p>
           </div>
         </div>
+        {errors.details && (
+          <p className="field-error" style={{ margin: "0 0 12px" }}>
+            {errors.details}
+          </p>
+        )}
         <DetailsEditor
           rows={details}
           onChange={setDetails}
           total={Number(data.quantity)}
+          product={data.product}
           onAiPaste={() => setPasteNames(true)}
+          onSyncQuantity={(nextQty) => {
+            update("quantity", String(nextQty));
+            setErrors((prev) => {
+              const copy = { ...prev };
+              delete copy.quantity;
+              return copy;
+            });
+          }}
         />
       </div>
 
@@ -228,9 +256,17 @@ export function OrderForm({
 
       {pasteNames && (
         <PasteNamesModal
+          product={data.product}
           onClose={() => setPasteNames(false)}
           onApply={(newRows) => {
-            setDetails((rows) => [...rows, ...newRows]);
+            const normalizedNew = normalizeRowsForProduct(newRows, data.product);
+            setDetails((rows) => {
+              const combined = [...rows, ...normalizedNew];
+              if (!Number(data.quantity) || combined.length > Number(data.quantity)) {
+                setData((prev) => ({ ...prev, quantity: String(combined.length) }));
+              }
+              return combined;
+            });
             setPasteNames(false);
           }}
         />

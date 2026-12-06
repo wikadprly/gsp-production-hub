@@ -1,4 +1,5 @@
 import { formatDate } from "@/lib/format";
+import { getProductDetailConfig } from "@/lib/product-config";
 import type { Order, Status } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 import { DeadlineBadge, ProgressBar, RiskBadge } from "@/components/ui/badges";
@@ -11,7 +12,7 @@ export function OrderTable({
   onDelete,
 }: {
   orders: Order[];
-  onStatus: (id: string, s: Status) => void;
+  onStatus: (order: Order, s: Status) => void;
   onOpen: (id: string) => void;
   onDelete: (o: Order) => void;
 }) {
@@ -46,16 +47,22 @@ export function OrderTable({
               <td>
                 <b>{o.quantity} pcs</b>
                 <ProgressBar completed={o.quantity - o.remaining} total={o.quantity} />
-                {o.detailsCount >= o.quantity ? (
+                {o.detailsCount > o.quantity ? (
+                  <small className="detail-overflow">
+                    Rincian {o.detailsCount}/{o.quantity} (melebihi)
+                  </small>
+                ) : o.detailsCount >= o.quantity ? (
                   <small className="detail-complete">
                     Rincian {o.detailsCount}/{o.quantity}
                   </small>
-                ) : (
+                ) : o.detailsCount > 0 ? (
                   <small className="detail-incomplete">
-                    {o.detailsCount
-                      ? `Rincian ${o.detailsCount}/${o.quantity}`
-                      : "Rincian belum diisi"}
+                    Rincian {o.detailsCount}/{o.quantity}
                   </small>
+                ) : getProductDetailConfig(o.product).hasApparelSize ? (
+                  <small className="detail-incomplete">Rincian belum diisi</small>
+                ) : (
+                  <small className="detail-optional">Tanpa rincian per item</small>
                 )}
               </td>
               <td>
@@ -63,7 +70,7 @@ export function OrderTable({
                 <DeadlineBadge deadline={o.deadline} />
               </td>
               <td onClick={(e) => e.stopPropagation()}>
-                <SelectStatus value={o.status} compact onChange={(s) => onStatus(o.id, s)} />
+                <SelectStatus value={o.status} compact onChange={(s) => onStatus(o, s)} />
               </td>
               <td>
                 {["Selesai", "Dikirim"].includes(o.status) ? (

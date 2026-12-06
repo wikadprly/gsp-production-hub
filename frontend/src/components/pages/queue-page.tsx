@@ -1,9 +1,13 @@
-import { day, daysUntil, todayUtcStart } from "@/lib/format";
+import { day, daysUntil, formatDate, todayUtcStart } from "@/lib/format";
 import type { Page, QueueResponse, Status } from "@/lib/types";
 import { PageTitle, SelectStatus } from "@/components/ui/page-title";
 import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
+
+function isoFromMs(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
 
 export function QueuePage({
   data,
@@ -17,7 +21,11 @@ export function QueuePage({
   loading: boolean;
   error?: string | null;
   onRetry?: () => void;
-  onStatus: (id: string, s: Status) => Promise<unknown> | void;
+  onStatus: (
+    id: string,
+    s: Status,
+    meta?: { from?: Status; customer?: string },
+  ) => Promise<unknown> | void;
   navigate: (p: Page, id?: string) => void;
 }) {
   if (error && !data) {
@@ -53,6 +61,8 @@ export function QueuePage({
     const ms = typeof d === "number" ? d : new Date(`${d}T00:00:00Z`).getTime();
     return Math.min(100, Math.max(0, ((ms - minDate) / range) * 100));
   };
+  const todayPct = pos(todayMs);
+  const midDateMs = minDate + Math.round(range / 2);
 
   return (
     <>
@@ -147,42 +157,91 @@ export function QueuePage({
             </span>
           </div>
         </div>
-        <div className="timeline-wrap">
-          <div className="today-line" style={{ left: `${Math.max(18, 18 + pos(todayMs) * 0.82)}%` }}>
-            <span>Hari ini</span>
-          </div>
-          {sorted.map((o, i) => {
-            const start = 18 + pos(o.received) * 0.82;
-            const width = Math.max(4, (pos(o.deadline) - pos(o.received)) * 0.82);
-            const batchSize = o.embroideryBatchSize || 12;
-            return (
-              <div className="timeline-row" key={o.id}>
-                <button className="timeline-name" onClick={() => navigate("detail", o.id)}>
-                  <b>
-                    <span>{i + 1}</span>
-                    {o.customer}
-                  </b>
-                  <small>
-                    {o.id} · {o.product} · {o.quantity} pcs · Skor {o.riskScore}
-                  </small>
-                </button>
-                <div className="bar-area">
-                  <div
-                    className={`timeline-bar riskbar-${o.risk.toLowerCase()}`}
-                    style={{ left: `${start - 18}%`, width: `${width}%` }}
+        <div className="timeline-scroll">
+          <div className="timeline-wrap">
+            <div className="timeline-header">
+              <span>Pesanan &amp; Prioritas</span>
+              <div className="timeline-axis">
+                <div className="timeline-axis-dates">
+                  <span>{formatDate(isoFromMs(minDate))}</span>
+                  <span>{formatDate(isoFromMs(midDateMs))}</span>
+                  <span>{formatDate(isoFromMs(maxDate))}</span>
+                </div>
+                <span
+                  className="today-pill"
+                  style={{ left: `${Math.min(92, Math.max(8, todayPct))}%` }}
+                >
+                  Hari ini
+                </span>
+              </div>
+              <span>Tenggat</span>
+              <span>Status</span>
+            </div>
+
+            {sorted.map((o, i) => {
+              const rawStart = pos(o.received);
+              const rawEnd = pos(o.deadline);
+              const barLeft = Math.min(92, Math.max(0, rawStart));
+              const barWidth = Math.min(100 - barLeft, Math.max(8, rawEnd - barLeft));
+              const batchSize = o.embroideryBatchSize || 12;
+              const diff = daysUntil(o.deadline);
+              const workloadLabel = o.requiresEmbroidery
+                ? `${Math.ceil(o.remaining / batchSize)} proses`
+                : `${o.estimatedRemainingDays} hari`;
+
+              return (
+                <div className="timeline-row" key={o.id}>
+                  <button
+                    type="button"
+                    className="timeline-name"
+                    onClick={() => navigate("detail", o.id)}
                   >
-                    <span>
-                      {o.requiresEmbroidery
-                        ? `${Math.ceil(o.remaining / batchSize)} proses`
-                        : `${o.estimatedRemainingDays} hari`}
-                    </span>
+                    <b>
+                      <span>{i + 1}</span>
+                      <em>{o.customer}</em>
+                    </b>
+                    <small>
+                      {o.id} · {o.product} · {o.quantity} pcs · Skor {o.riskScore}
+                    </small>
+                  </button>
+
+                  <div className="bar-area">
+                    <div className="today-marker" style={{ left: `${todayPct}%` }} />
+                    <div
+                      className={`timeline-bar riskbar-${o.risk.toLowerCase()}`}
+                      style={{ left: `${barLeft}%`, width: `${barWidth}%` }}
+                      title={`${o.id} · ${o.customer} (${formatDate(o.received)} – ${formatDate(o.deadline)} · ${workloadLabel})`}
+                    >
+                      <span>{workloadLabel}</span>
+                    </div>
+                  </div>
+
+                  <div className="timeline-deadline-cell">
+                    {diff < 0 ? (
+                      <span className="late-tag">Terlambat {Math.abs(diff)}h</span>
+                    ) : diff === 0 ? (
+                      <span className="due-tag is-today">Hari ini</span>
+                    ) : diff <= 3 ? (
+                      <span className="due-tag is-soon">H-{diff}</span>
+                    ) : (
+                      <span className="due-tag">{diff} hari lagi</span>
+                    )}
+                    <small>{formatDate(o.deadline)}</small>
+                  </div>
+
+                  <div className="timeline-status-cell">
+                    <SelectStatus
+                      compact
+                      value={o.status}
+                      onChange={(s) =>
+                        void onStatus(o.id, s, { from: o.status, customer: o.customer })
+                      }
+                    />
                   </div>
                 </div>
-                {daysUntil(o.deadline) < 0 && <span className="late-tag">Terlambat</span>}
-                <SelectStatus compact value={o.status} onChange={(s) => void onStatus(o.id, s)} />
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </section>
     </>

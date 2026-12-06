@@ -117,10 +117,10 @@ export const ordersApi = {
     }>(`/orders/${encodeURIComponent(id)}/status`, { status, note });
     return data;
   },
-  async updateItems(id: string, details: DetailRow[]) {
+  async updateItems(id: string, details: DetailRow[], syncQuantity = false) {
     const { data } = await apiClient.put<{ order: Order }>(
       `/orders/${encodeURIComponent(id)}/items`,
-      { details },
+      { details, syncQuantity },
     );
     return data.order;
   },
@@ -147,8 +147,11 @@ export const aiApi = {
     });
     return data;
   },
-  async parseNames(text: string) {
-    const { data } = await apiClient.post<{ rows: DetailRow[] }>("/ai/parse-names", { text });
+  async parseNames(text: string, product?: string) {
+    const { data } = await apiClient.post<{ rows: DetailRow[] }>("/ai/parse-names", {
+      text,
+      product,
+    });
     return data.rows;
   },
   async listLogs(params?: {

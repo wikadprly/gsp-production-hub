@@ -57,15 +57,32 @@ export function SelectStatus({
   onChange: (status: Status) => void;
   compact?: boolean;
 }) {
+  const currentIndex = Math.max(0, STATUSES.indexOf(value));
+  const forwardOptions = STATUSES.slice(currentIndex);
+  const isFinal = currentIndex >= STATUSES.length - 1;
+
   return (
     <select
-      aria-label="Ubah status pesanan"
-      className={`status-select ${compact ? "compact" : ""}`}
+      aria-label={isFinal ? "Status akhir pesanan (Dikirim)" : "Ubah status pesanan ke tahap berikutnya"}
+      title={
+        isFinal
+          ? "Pesanan sudah pada tahap akhir (Dikirim)"
+          : "Pilih tahap produksi berikutnya (status tidak bisa mundur)"
+      }
+      className={`status-select ${compact ? "compact" : ""} ${isFinal ? "is-final" : ""}`}
       value={value}
-      onChange={(e) => onChange(e.target.value as Status)}
+      disabled={isFinal}
+      onChange={(e) => {
+        const next = e.target.value as Status;
+        if (next !== value && STATUSES.indexOf(next) > currentIndex) {
+          onChange(next);
+        }
+      }}
     >
-      {STATUSES.map((s) => (
-        <option key={s}>{s}</option>
+      {forwardOptions.map((s) => (
+        <option key={s} value={s} disabled={s === value}>
+          {s === value ? s : `→ ${s}`}
+        </option>
       ))}
     </select>
   );

@@ -11,11 +11,13 @@ import {
   LABEL_TO_PAYMENT,
   LABEL_TO_SLEEVE,
   LABEL_TO_STATUS,
+  STATUS_TO_LABEL,
   mapOrderDetail,
   mapOrderListItem,
   orderDetailInclude,
   orderListInclude,
 } from "../lib/order-mapper";
+import { getProductDetailProfile, normalizeSizeForProduct } from "../lib/product-config";
 import { prisma } from "../lib/prisma";
 import type { DetailRow, OrdersListResponse, PaymentStatusLabel, Status } from "../lib/types";
 import { requireAdmin } from "../middlewares/auth.middleware";
@@ -35,6 +37,14 @@ const ACTIVE_STATUSES: OrderStatus[] = [
   OrderStatus.DITERIMA,
   OrderStatus.PRODUKSI,
 ];
+
+const STATUS_RANK: Record<OrderStatus, number> = {
+  [OrderStatus.PENGAJUAN]: 0,
+  [OrderStatus.DITERIMA]: 1,
+  [OrderStatus.PRODUKSI]: 2,
+  [OrderStatus.SELESAI]: 3,
+  [OrderStatus.DIKIRIM]: 4,
+};
 
 async function generateNextOrderCode(): Promise<string> {
   const latest = await prisma.order.findFirst({
@@ -158,6 +168,17 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
       return;
     }
 
+    if (data.details.length > data.quantity) {
+      next(
+        badRequest(
+          `Jumlah baris rincian (${data.details.length}) melebihi jumlah pesanan (${data.quantity} pcs). Samakan jumlah pesanan atau kurangi baris rincian.`,
+        ),
+      );
+      return;
+    }
+
+    const productProfile = getProductDetailProfile(product.name);
+
     const receivedAt = new Date(`${data.received}T00:00:00.000Z`);
     const deadlineAt = new Date(`${data.deadline}T00:00:00.000Z`);
     const estimatedDurationDays =
@@ -217,10 +238,14 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
                   create: data.details.map((row, idx) => ({
                     sortOrder: idx + 1,
                     recipientName: row.name,
-                    size: row.size,
-                    sleeve: LABEL_TO_SLEEVE[row.sleeve],
+                    size: normalizeSizeForProduct(product.name, row.size),
+                    sleeve: productProfile.hasSleeve
+                      ? LABEL_TO_SLEEVE[row.sleeve]
+                      : LABEL_TO_SLEEVE.Pendek,
                     nameTag: row.nameTag || null,
-                    logoPosition: row.logo || null,
+                    logoPosition: productProfile.hasLogoPosition
+                      ? row.logo || productProfile.defaultLogo
+                      : null,
                     extra: row.extra || null,
                     notes: row.notes || null,
                     isUncertain: Boolean(row.uncertain),
@@ -387,6 +412,15 @@ router.patch(
         return;
       }
 
+      if (STATUS_RANK[nextStatus] < STATUS_RANK[existing.status]) {
+        next(
+          badRequest(
+            `Status produksi tidak dapat mundur dari "${STATUS_TO_LABEL[existing.status]}" ke "${STATUS_TO_LABEL[nextStatus]}". Perubahan status hanya diperbolehkan maju ke tahap berikutnya.`,
+          ),
+        );
+        return;
+      }
+
       const now = new Date();
       const nextRemainingDays = estimateRemainingDaysByStatus(
         nextStatus,
@@ -495,7 +529,7 @@ router.put(
       const identifier = decodeURIComponent(String(req.params.id));
       const existing = await prisma.order.findFirst({
         where: { OR: [{ orderCode: identifier }, { id: identifier }] },
-        select: { id: true, quantity: true },
+        include: { product: true },
       });
 
       if (!existing) {
@@ -503,45 +537,125 @@ router.put(
         return;
       }
 
-      const { details } = req.body as { details: DetailRow[] };
-      const completedCount = details.filter((row) => row.completed).length;
+      const { details, syncQuantity = false } = req.body as {
+        details: DetailRow[];
+        syncQuantity?: boolean;
+      };
+
+      if (details.length > existing.quantity && !syncQuantity) {
+        next(
+          badRequest(
+            `Jumlah baris rincian (${details.length}) melebihi jumlah pesanan (${existing.quantity} pcs). Sesuaikan jumlah pesanan atau kurangi baris rincian.`,
+          ),
+        );
+        return;
+      }
+
+      const productProfile = getProductDetailProfile(existing.product.name);
+      const isClosed =
+        existing.status === OrderStatus.SELESAI || existing.status === OrderStatus.DIKIRIM;
+      const nextQuantity =
+        syncQuantity && details.length > 0 ? details.length : existing.quantity;
+      const completedCount = isClosed
+        ? details.length
+        : details.filter((row) => row.completed).length;
+
+      const nextDurationDays =
+        nextQuantity !== existing.quantity
+          ? estimateDurationDaysForProduct(
+              nextQuantity,
+              existing.product.defaultMinDays,
+              existing.product.defaultMaxDays,
+            )
+          : existing.estimatedDurationDays;
+      const nextRemainingDays =
+        nextQuantity !== existing.quantity
+          ? estimateRemainingDaysByStatus(
+              existing.status,
+              nextDurationDays,
+              existing.estimatedRemainingDays,
+            )
+          : existing.estimatedRemainingDays;
+
+      const nextRemainingQty =
+        details.length > 0
+          ? isClosed
+            ? 0
+            : Math.max(0, Math.min(nextQuantity, nextQuantity - completedCount))
+          : computeRemainingQtyByStatus(
+              existing.status,
+              nextQuantity,
+              nextDurationDays,
+              nextRemainingDays,
+            );
+
+      const now = new Date();
+      const shouldReassessRisk =
+        nextQuantity !== existing.quantity || nextRemainingQty !== existing.remainingQty;
+      const riskResult = shouldReassessRisk
+        ? await evaluateOrderRisk({
+            status: existing.status,
+            quantity: nextQuantity,
+            remainingQty: nextRemainingQty,
+            deadlineAt: existing.deadlineAt,
+            assessedAt: now,
+            estimatedDurationDays: nextDurationDays,
+            estimatedRemainingDays: nextRemainingDays,
+            requiresEmbroidery: existing.product.requiresEmbroidery,
+            embroideryBatchSize: existing.product.embroideryBatchSize,
+          })
+        : null;
 
       const updated = await prisma.$transaction(async (tx) => {
         await tx.orderItemDetail.deleteMany({ where: { orderId: existing.id } });
 
         if (details.length > 0) {
           await tx.orderItemDetail.createMany({
-            data: details.map((row, index) => ({
-              orderId: existing.id,
-              sortOrder: index + 1,
-              recipientName: row.name,
-              size: row.size,
-              sleeve: LABEL_TO_SLEEVE[row.sleeve],
-              nameTag: row.nameTag || null,
-              logoPosition: row.logo || null,
-              extra: row.extra || null,
-              notes: row.notes || null,
-              isUncertain: Boolean(row.uncertain),
-              isCompleted: Boolean(row.completed),
-              completedAt: row.completed
-                ? row.completedAt
-                  ? new Date(row.completedAt)
-                  : new Date()
-                : null,
-            })),
-          });
-
-          // Sisa produksi mengikuti jumlah item per orang yang sudah selesai.
-          await tx.order.update({
-            where: { id: existing.id },
-            data: {
-              remainingQty: Math.max(
-                0,
-                Math.min(existing.quantity, existing.quantity - completedCount),
-              ),
-            },
+            data: details.map((row, index) => {
+              const rowCompleted = isClosed ? true : Boolean(row.completed);
+              return {
+                orderId: existing.id,
+                sortOrder: index + 1,
+                recipientName: row.name,
+                size: normalizeSizeForProduct(existing.product.name, row.size),
+                sleeve: productProfile.hasSleeve
+                  ? LABEL_TO_SLEEVE[row.sleeve]
+                  : LABEL_TO_SLEEVE.Pendek,
+                nameTag: row.nameTag || null,
+                logoPosition: productProfile.hasLogoPosition
+                  ? row.logo || productProfile.defaultLogo
+                  : null,
+                extra: row.extra || null,
+                notes: row.notes || null,
+                isUncertain: Boolean(row.uncertain),
+                isCompleted: rowCompleted,
+                completedAt: rowCompleted
+                  ? row.completedAt
+                    ? new Date(row.completedAt)
+                    : now
+                  : null,
+              };
+            }),
           });
         }
+
+        await tx.order.update({
+          where: { id: existing.id },
+          data: {
+            quantity: nextQuantity,
+            remainingQty: nextRemainingQty,
+            estimatedDurationDays: nextDurationDays,
+            estimatedRemainingDays: nextRemainingDays,
+            ...(riskResult
+              ? {
+                  riskScore: riskResult.score,
+                  riskCategory: riskResult.category,
+                  riskReason: riskResult.reason,
+                  riskAssessedAt: now,
+                }
+              : {}),
+          },
+        });
 
         return tx.order.findUniqueOrThrow({
           where: { id: existing.id },

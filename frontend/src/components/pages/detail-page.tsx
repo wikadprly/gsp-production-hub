@@ -30,9 +30,13 @@ export function DetailPage({
   error?: string | null;
   onRetry?: () => void;
   navigate: (p: Page) => void;
-  onStatus: (id: string, s: Status) => Promise<unknown>;
+  onStatus: (
+    id: string,
+    s: Status,
+    meta?: { from?: Status; customer?: string },
+  ) => Promise<unknown>;
   onDelete: (o: Order) => void;
-  onDetails: (id: string, details: DetailRow[]) => Promise<unknown>;
+  onDetails: (id: string, details: DetailRow[], syncQuantity?: boolean) => Promise<unknown>;
   onPaymentStatus: (id: string, paymentStatus: PaymentStatusLabel) => Promise<unknown>;
   onReassessRisk?: (id: string) => Promise<unknown>;
   notify: (message: string, type?: "success" | "error" | "info") => void;
@@ -167,18 +171,29 @@ export function DetailPage({
             </div>
             <Stepper status={order.status} />
             <div className="status-action">
-              {editing ? (
+              {order.status === "Dikirim" ? (
+                <div className="status-final-notice">
+                  <Icon name="check" size={16} />
+                  <span>Pesanan sudah pada tahap akhir (Dikirim) dan tidak dapat dimundurkan.</span>
+                </div>
+              ) : editing ? (
                 <>
                   <SelectStatus
                     value={order.status}
                     onChange={async (s) => {
-                      await onStatus(order.id, s);
-                      setEditing(false);
+                      const updated = await onStatus(order.id, s, {
+                        from: order.status,
+                        customer: order.customer,
+                      });
+                      if (updated) setEditing(false);
                     }}
                   />
                   <button className="secondary-btn" onClick={() => setEditing(false)}>
                     Batal
                   </button>
+                  <small className="status-forward-hint">
+                    Hanya tahap berikutnya yang tersedia; perubahan memerlukan konfirmasi.
+                  </small>
                 </>
               ) : (
                 <button className="primary-btn" onClick={() => setEditing(true)}>
