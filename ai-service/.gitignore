@@ -1,0 +1,21 @@
+# Environment & secret
+.env
+.env.*
+!.env.example
+
+# Virtualenv
+.venv/
+venv/
+
+# Cache Python / tools
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Model hasil training dibuat ulang dari notebook; hapus baris ini jika ingin di-commit untuk deploy
+# models/*.joblib
