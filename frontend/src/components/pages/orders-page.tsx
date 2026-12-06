@@ -37,6 +37,8 @@ export function OrdersPage({
   const [data, setData] = useState<OrdersListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     if (preset) {
@@ -87,16 +89,53 @@ export function OrdersPage({
   const total = data?.total ?? 0;
   const totalPages = data?.totalPages ?? 1;
 
+  const handleExport = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const params = {
+        sort:
+          sort === "Tenggat Terdekat"
+            ? "deadline"
+            : sort === "Terbaru"
+              ? "newest"
+              : "risk",
+        q: debouncedSearch.trim() || undefined,
+        status: status !== "Semua Status" ? status : undefined,
+        deadline: deadline !== "Semua Tenggat" ? deadline : undefined,
+      };
+      const { blob, filename } = await ordersApi.exportCsv(params);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setExportError(extractApiError(err, "Gagal mengekspor data pesanan."));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <>
       <PageTitle
         title="Daftar Pesanan"
         subtitle={`${total.toLocaleString("id-ID")} pesanan ditemukan di database.`}
         action={
-          <button className="primary-btn" onClick={() => navigate("add")}>
-            <Icon name="plus" />
-            Tambah Pesanan
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="secondary-btn" onClick={() => void handleExport()} disabled={exporting}>
+              <Icon name="external" />
+              {exporting ? "Mengekspor..." : "Export CSV"}
+            </button>
+            <button className="primary-btn" onClick={() => navigate("add")}>
+              <Icon name="plus" />
+              Tambah Pesanan
+            </button>
+          </div>
         }
       />
       <section className="card table-card">
@@ -149,6 +188,11 @@ export function OrdersPage({
           </select>
         </div>
 
+        {exportError && (
+          <div style={{ padding: "12px 24px 0" }}>
+            <ErrorBanner title="Gagal mengekspor CSV" message={exportError} />
+          </div>
+        )}
         {error ? (
           <div style={{ padding: "20px 24px" }}>
             <ErrorBanner
