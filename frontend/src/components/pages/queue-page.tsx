@@ -210,7 +210,7 @@ export function QueuePage({
                     <div
                       className={`timeline-bar riskbar-${o.risk.toLowerCase()}`}
                       style={{ left: `${barLeft}%`, width: `${barWidth}%` }}
-                      title={`${o.id} · ${o.customer} (${formatDate(o.received)} – ${formatDate(o.deadline)} · ${workloadLabel})`}
+                      title={`${o.id} · ${o.customer} (${formatDate(o.received)} - ${formatDate(o.deadline)} · ${workloadLabel})`}
                     >
                       <span>{workloadLabel}</span>
                     </div>

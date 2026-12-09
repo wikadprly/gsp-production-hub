@@ -11,6 +11,7 @@ import {
   LABEL_TO_PAYMENT,
   LABEL_TO_SLEEVE,
   LABEL_TO_STATUS,
+  RISK_TO_LABEL,
   STATUS_TO_LABEL,
   mapOrderDetail,
   mapOrderListItem,
@@ -304,6 +305,111 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
         notice: riskResult.serviceNotice,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+function csvEscape(value: unknown): string {
+  const str = value === null || value === undefined ? "" : String(value);
+  if (/[",\n;]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+  return str;
+}
+
+function toCsv(headers: string[], rows: (string | number)[][]): string {
+  const bom = "\uFEFF";
+  const lines = [headers, ...rows].map((row) => row.map(csvEscape).join(","));
+  return bom + lines.join("\n");
+}
+
+function formatDateId(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+router.get("/export", requireAdmin, validateQuery(ordersListQuerySchema), async (req, res, next) => {
+  try {
+    const q = String(req.query.q ?? "").trim();
+    const statusParam = String(req.query.status ?? "").trim();
+    const deadlineParam = String(req.query.deadline ?? "").trim();
+    const sortParam = String(req.query.sort ?? "risk").trim();
+
+    const where: Prisma.OrderWhereInput = {};
+    if (q) {
+      where.OR = [
+        { customerName: { contains: q, mode: "insensitive" } },
+        { taskName: { contains: q, mode: "insensitive" } },
+        { orderCode: { contains: q, mode: "insensitive" } },
+        { product: { name: { contains: q, mode: "insensitive" } } },
+      ];
+    }
+    if (statusParam && statusParam !== "Semua Status" && statusParam in LABEL_TO_STATUS) {
+      where.status = LABEL_TO_STATUS[statusParam as Status];
+    }
+    const now = new Date();
+    const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    if (deadlineParam === "Minggu ini" || deadlineParam === "week") {
+      const sevenDaysLater = new Date(todayUtc.getTime() + 7 * 24 * 60 * 60 * 1000);
+      where.deadlineAt = { gte: todayUtc, lte: sevenDaysLater };
+      if (!where.status) where.status = { in: ACTIVE_STATUSES };
+    } else if (deadlineParam === "Terlambat" || deadlineParam === "overdue") {
+      where.deadlineAt = { lt: todayUtc };
+      if (!where.status) where.status = { in: ACTIVE_STATUSES };
+    }
+
+    const orderBy: Prisma.OrderOrderByWithRelationInput[] =
+      sortParam === "deadline" || sortParam === "Tenggat Terdekat"
+        ? [{ deadlineAt: "asc" }, { riskScore: "desc" }]
+        : sortParam === "newest" || sortParam === "Terbaru"
+          ? [{ sourceRowRef: { sort: "asc", nulls: "first" } }, { createdAt: "desc" }]
+          : [{ riskScore: "desc" }, { deadlineAt: "asc" }];
+
+    const records = await prisma.order.findMany({
+      where,
+      include: orderListInclude,
+      orderBy,
+      take: 5000,
+    });
+
+    const headers = [
+      "Kode Pesanan",
+      "Pemesan",
+      "Produk",
+      "Jumlah (pcs)",
+      "Sisa (pcs)",
+      "Status",
+      "Pembayaran",
+      "Harga Satuan (Rp)",
+      "Total (Rp)",
+      "Tanggal Masuk",
+      "Tenggat",
+      "Risiko",
+      "Skor Risiko",
+      "Alasan Risiko",
+      "Catatan",
+    ];
+    const rows = records.map((r) => [
+      r.orderCode,
+      r.customerName,
+      r.product.name,
+      r.quantity,
+      r.remainingQty,
+      STATUS_TO_LABEL[r.status],
+      r.paymentStatus === "LUNAS" ? "Lunas" : r.paymentStatus === "DP" ? "DP" : "Belum Bayar",
+      r.unitPrice,
+      r.unitPrice * r.quantity,
+      formatDateId(r.receivedAt),
+      formatDateId(r.deadlineAt),
+      RISK_TO_LABEL[r.riskCategory],
+      r.riskScore,
+      r.riskReason ?? "",
+      r.notes ?? "",
+    ]);
+
+    const csv = toCsv(headers, rows);
+    const date = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="pesanan-gsp-${date}.csv"`);
+    res.send(csv);
   } catch (err) {
     next(err);
   }
