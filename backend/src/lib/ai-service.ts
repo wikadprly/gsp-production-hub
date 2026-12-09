@@ -2,7 +2,9 @@ import axios from "axios";
 import { MessageIntent, OrderChannel } from "@prisma/client";
 import { env } from "../config/env";
 import { AppError, serviceUnavailable } from "./http-error";
+import { parseNameListText } from "./name-list-parser";
 import { INTENT_TO_LABEL } from "./order-mapper";
+import { getProductDetailProfile } from "./product-config";
 import type { DetailRow, MessageIntentLabel, ServiceMode } from "./types";
 
 /*
@@ -111,7 +113,7 @@ const INTENT_MAP: Record<AiServiceIntent, MessageIntent> = {
 const PAYMENT_CHECK_LABEL = "Status pembayaran (cek bukti transfer)";
 
 const RULE_BASED_NOTICE =
-  "Gemini sedang tidak tersedia (API key kosong, timeout, atau kuota habis). Hasil berasal dari parser cadangan rule-based — periksa kembali seluruh kolom sebelum menyimpan.";
+  "Hasil ekstraksi otomatis mungkin kurang lengkap saat ini. Mohon periksa kembali seluruh kolom dengan teliti sebelum menyimpan.";
 
 // Versi prompt tidak ikut dalam respons /parse-order; ambil dari /health dan simpan sebentar.
 const PROMPT_VERSION_TTL_MS = 5 * 60 * 1000;
@@ -155,13 +157,13 @@ function buildSummary(intentCode: MessageIntent, uncertainFields: string[]): str
     PEMESANAN:
       uncertainFields.length > 0
         ? `Terdeteksi sebagai pesanan baru. Kolom yang perlu dilengkapi/dicek: ${uncertainFields.join(", ")}.`
-        : "Terdeteksi sebagai pesanan baru. Seluruh field utama berhasil diekstrak — silakan tinjau sebelum menyimpan.",
+        : "Terdeteksi sebagai pesanan baru. Data utama berhasil dibaca — silakan tinjau sebelum menyimpan.",
     TANYA_PRODUK:
-      "Pesan terklasifikasi sebagai pertanyaan produk/harga, bukan pesanan siap produksi. Dicatat ke log AI.",
+      "Pesan dikenali sebagai pertanyaan produk atau harga, bukan pesanan baru. Pesan telah dicatat di riwayat.",
     KELUHAN:
-      "Pesan terklasifikasi sebagai keluhan/revisi pelanggan. Prioritaskan tindak lanjut oleh admin.",
+      "Pesan dikenali sebagai keluhan atau revisi pelanggan. Prioritaskan tindak lanjut oleh admin.",
     LAINNYA:
-      "Pesan terklasifikasi sebagai percakapan umum (lainnya). Tidak otomatis dibuat menjadi pesanan.",
+      "Pesan dikenali sebagai percakapan umum. Tidak otomatis dibuat menjadi pesanan.",
   };
   return summaryByIntent[intentCode];
 }
@@ -225,9 +227,10 @@ export async function parseOrderWithAi(params: {
   orderDate?: string;
 }): Promise<ParsedOrderResult> {
   if (!env.aiServiceUrl) {
+    console.warn("[AI Service] AI_SERVICE_URL belum dikonfigurasi.");
     throw serviceUnavailable(
       "AI_SERVICE_UNAVAILABLE",
-      "Layanan Generative AI (AI_SERVICE_URL) belum dikonfigurasi di backend. Jalankan ai-service dan atur AI_SERVICE_URL terlebih dahulu.",
+      "Layanan pemrosesan otomatis sedang tidak tersedia. Silakan gunakan formulir input manual.",
     );
   }
 
@@ -246,16 +249,18 @@ export async function parseOrderWithAi(params: {
     );
     payload = response.data;
   } catch (err) {
+    console.error("[AI Service Error]", formatAxiosFailure(err));
     throw new AiServiceError(
-      `Layanan Generative AI tidak dapat dihubungi (${formatAxiosFailure(err)}). Silakan coba lagi atau gunakan formulir input manual.`,
+      "Layanan pemrosesan otomatis sedang tidak dapat dihubungi. Silakan coba lagi atau gunakan formulir input manual.",
       { modelName: "ai-service-unreachable", latencyMs: Date.now() - startedAt },
     );
   }
   const latencyMs = Date.now() - startedAt;
 
   if (!isValidPayload(payload)) {
+    console.error("[AI Service Error] Invalid response payload from /parse-order");
     throw new AiServiceError(
-      "Respons dari layanan Generative AI tidak sesuai kontrak API yang disepakati.",
+      "Gagal memproses pesan secara otomatis. Silakan coba lagi atau gunakan formulir input manual.",
       { modelName: "ai-service-invalid-response", latencyMs },
     );
   }
@@ -263,8 +268,9 @@ export async function parseOrderWithAi(params: {
   const modelName = payload.model || "ai-service";
   const intentCode = INTENT_MAP[payload.intent];
   if (!intentCode) {
+    console.error(`[AI Service Error] Unrecognized intent: ${String(payload.intent)}`);
     throw new AiServiceError(
-      `Intent '${String(payload.intent)}' dari layanan Generative AI tidak dikenali.`,
+      "Kategori pesan tidak dapat dikenali. Silakan coba lagi atau gunakan formulir input manual.",
       { modelName, latencyMs },
     );
   }
@@ -300,6 +306,17 @@ export async function parseOrderWithAi(params: {
   // pre_filter tidak memakai prompt; versi prompt hanya relevan bila Gemini dipanggil.
   const promptVersion = payload.sumber === "llm" ? await getPromptVersion().catch(() => null) : null;
 
+  // Ekstrak rincian nama & ukuran dari chat bila produk berupa pakaian dan pola rincian jelas
+  const details: DetailRow[] =
+    isOrder && product && getProductDetailProfile(product).hasApparelSize
+      ? parseNameListText(params.text, product).filter(
+          (row) =>
+            !/^(selamat|halo|permisi|kak|mas|mbak|saya|kami|mau|ingin|pesan|order|atas nama|target|deadline|tolong)\b/i.test(
+              row.name,
+            ),
+        )
+      : [];
+
   return {
     intentCode,
     intent: INTENT_TO_LABEL[intentCode],
@@ -322,7 +339,7 @@ export async function parseOrderWithAi(params: {
       paymentStatus,
       notes: buildNotes(items),
     },
-    details: [],
+    details,
     uncertainFields,
   };
 }

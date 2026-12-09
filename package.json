@@ -4,9 +4,10 @@
   "version": "1.0.0",
   "description": "Decoupled Full-Stack Production & Order Management System for GSP Apparel (Vite + React + Tailwind + Axios Frontend & Express + Joi + Prisma Backend)",
   "scripts": {
-    "dev": "concurrently -n API,WEB -c cyan,green \"pnpm --filter @gsp/backend dev\" \"pnpm --filter @gsp/frontend dev\"",
+    "dev": "concurrently -n API,WEB,AI -c cyan,green,magenta \"pnpm --filter @gsp/backend dev\" \"pnpm --filter @gsp/frontend dev\" \"pnpm dev:ai\"",
     "dev:backend": "pnpm --filter @gsp/backend dev",
     "dev:frontend": "pnpm --filter @gsp/frontend dev",
+    "dev:ai": "node scripts/dev-ai.mjs",
     "build": "pnpm --filter @gsp/backend build && pnpm --filter @gsp/frontend build",
     "build:backend": "pnpm --filter @gsp/backend build",
     "build:frontend": "pnpm --filter @gsp/frontend build",

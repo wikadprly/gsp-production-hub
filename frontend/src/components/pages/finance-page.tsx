@@ -144,7 +144,7 @@ export function FinancePage({
                     <td>
                       <b>{order.customer}</b>
                       <small>
-                        {order.id} ? {order.product}
+                        {order.id} · {order.product}
                       </small>
                     </td>
                     <td>{formatCurrency(summary.revenue)}</td>

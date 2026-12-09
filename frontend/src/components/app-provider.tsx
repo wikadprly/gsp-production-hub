@@ -295,7 +295,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           details,
         });
         setRefreshKey((v) => v + 1);
-        notify(`Pesanan ${order.id} berhasil disimpan ke PostgreSQL`);
+        notify(`Pesanan ${order.id} berhasil disimpan`);
         navigate(openDetail ? "detail" : "orders", openDetail ? order.id : undefined);
         return order;
       } catch (err) {
@@ -351,15 +351,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const reassessOrderRisk = useCallback(
     async (id: string): Promise<Order | null> => {
       try {
-        const { order, riskService } = await ordersApi.reassessRisk(id);
+        const { order } = await ordersApi.reassessRisk(id);
         setRefreshKey((v) => v + 1);
-        notify(
-          `Skor risiko ${id} diperbarui: ${order.riskScore}/100 (${order.risk}) ? ${riskService?.modelVersion || "DS"}`,
-        );
+        notify(`Skor risiko ${id} diperbarui: ${order.riskScore}/100 (${order.risk})`);
         return order;
       } catch (err) {
         notify(
-          extractApiError(err, "Gagal menghubungi model prediksi risiko di ai-service."),
+          extractApiError(err, "Gagal menghitung ulang skor risiko. Silakan coba lagi."),
           "error",
         );
         return null;

@@ -53,6 +53,7 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 | Method | Endpoint | Payload / Query | Response |
 |---|---|---|---|
 | `GET` | `/api/v1/orders` | `q`, `status`, `deadline`, `sort`, `page`, `pageSize` | `200 { items, total, page, pageSize, totalPages }` |
+| `GET` | `/api/v1/orders/export` | `q`, `status`, `deadline`, `sort` | `200 text/csv` (`Content-Disposition: attachment; filename="pesanan-gsp-YYYY-MM-DD.csv"`) |
 | `POST` | `/api/v1/orders` | `{ customer, product, quantity, received, deadline, unitPrice?, paymentStatus?, design?, notes?, aiParseLogId?, details? }` | `201 { success, order, riskService }` |
 | `GET` | `/api/v1/orders/:id` | Path `id` = `orderCode` (mis. `GSP-0001`) atau cuid | `200 { success, order }` (termasuk `details`, `history`, `riskHistory`) |
 | `PATCH` | `/api/v1/orders/:id` | `{ paymentStatus?, remaining?, unitPrice?, design?, notes? }` | `200 { success, order }` |
@@ -87,6 +88,8 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 | `POST` | `/api/v1/ai/parse-names` | `{ text: string (min 3) }` | `200 { success: true, rows: DetailRow[] }` |
 | `GET` | `/api/v1/ai/logs` | `intent?`, `status?`, `page`, `pageSize` | `200 { success: true, items: AiLogItem[], total, page, pageSize, totalPages }` |
 | `GET` | `/api/v1/ai/logs/:id` | Path `id` | `200 { success: true, log: AiLogItem }` |
+| `PATCH` | `/api/v1/ai/logs/:id/status` | `{ status: "DRAFT"\|"REVIEWED"\|"REJECTED" }` | `200 { success: true, log: AiLogItem }` (ditolak bila log sudah `SAVED`) |
+| `DELETE` | `/api/v1/ai/logs/:id` | Path `id` | `200 { success: true, ok: true, id }` (pesanan terkait tidak ikut terhapus) |
 
 ---
 
@@ -105,7 +108,7 @@ Dipanggil oleh `GET /api/v1/health` backend (field `dependencies.genAiService`).
   "intent_model_version": "1.1.0",
   "llm_configured": true,
   "llm_model": "gemini-3.5-flash-lite",
-  "parser_prompt_version": "v2"
+  "parser_prompt_version": "v3"
 }
 ```
 - `llm_configured=false` -> backend melaporkan `status: "degraded"` (parsing tetap jalan memakai rule-based).

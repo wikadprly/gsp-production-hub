@@ -60,7 +60,7 @@ export function Dashboard({
     <>
       <PageTitle
         title="Dashboard Produksi"
-        subtitle={`Ringkasan ${stats.total.toLocaleString("id-ID")} pesanan tersimpan di PostgreSQL GSP Apparel.`}
+        subtitle={`Ringkasan ${stats.total.toLocaleString("id-ID")} pesanan GSP Apparel.`}
         action={
           <button className="primary-btn" onClick={() => navigate("add")}>
             <Icon name="plus" />
@@ -87,8 +87,8 @@ export function Dashboard({
               Rapikan Pesanan dengan AI <AiLabel />
             </h2>
             <p>
-              AI diakses melalui Express Backend untuk klasifikasi intent &amp; ekstraksi pesanan;
-              Anda tinjau dulu sebelum disimpan.
+              Tempel pesan pelanggan untuk mengenali jenis pesan dan mengisi data pesanan secara
+              otomatis; Anda tetap meninjau sebelum disimpan.
             </p>
           </div>
         </div>
@@ -174,13 +174,9 @@ export function Dashboard({
             <div>
               <h2>Analisis Risiko &amp; Rekomendasi</h2>
               <p>
-                Model: <code>{dsInsights.modelVersion}</code> · Rata-rata skor risiko aktif{" "}
-                <b>{dsInsights.averageActiveRiskScore}/100</b>
+                Rata-rata skor risiko pesanan aktif: <b>{dsInsights.averageActiveRiskScore}/100</b>
               </p>
             </div>
-            <span className={`ds-mode-badge mode-${dsInsights.serviceMode}`}>
-              {dsInsights.serviceMode === "live" ? "Model AI Live" : "Baseline Model"}
-            </span>
           </div>
 
           <div className="ds-risk-bars">
@@ -246,8 +242,8 @@ export function Dashboard({
         <section className="card intent-summary-panel">
           <div className="card-heading">
             <div>
-              <h2>Ringkasan Intent Gen AI</h2>
-              <p>Distribusi pesan masuk yang tersimpan di riwayat AI database.</p>
+              <h2>Ringkasan Pesan Masuk</h2>
+              <p>Sebaran kategori pesan pelanggan yang diproses dengan AI.</p>
             </div>
             <button type="button" className="text-btn" onClick={() => navigate("ai")}>
               Riwayat AI <Icon name="arrow" size={16} />
@@ -269,9 +265,6 @@ export function Dashboard({
               </div>
             ))}
           </div>
-          {dsInsights.serviceNotice && (
-            <p className="ds-footnote">{dsInsights.serviceNotice}</p>
-          )}
         </section>
       </div>
 
@@ -279,7 +272,7 @@ export function Dashboard({
         <div className="card-heading">
           <div>
             <h2>Antrean Prioritas</h2>
-            <p>5 pesanan aktif dengan skor risiko keterlambatan tertinggi menurut model risiko.</p>
+            <p>5 pesanan aktif dengan skor risiko keterlambatan tertinggi.</p>
           </div>
           <button className="text-btn" onClick={() => navigate("queue")}>
             Lihat semua <Icon name="arrow" size={16} />

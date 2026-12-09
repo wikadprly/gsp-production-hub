@@ -68,7 +68,7 @@ export function QueuePage({
     <>
       <PageTitle
         title="Antrean & Timeline Produksi"
-        subtitle={`Prioritas otomatis dari ${data.summary.totalActive.toLocaleString("id-ID")} pesanan aktif (Model ${data.summary.modelVersion} · menampilkan ${data.summary.displayedCount} prioritas tertinggi).`}
+        subtitle={`Prioritas otomatis dari ${data.summary.totalActive.toLocaleString("id-ID")} pesanan aktif (menampilkan ${data.summary.displayedCount} prioritas tertinggi).`}
       />
 
       {error && (

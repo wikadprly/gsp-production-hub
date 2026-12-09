@@ -28,25 +28,36 @@ export function AiPasteForm({
   notify,
   products,
   initialText = "",
+  initialChannel = "WHATSAPP",
+  initialParsed = null,
   standalone = false,
   onManual,
   onParsed,
+  onUpdateLogStatus,
 }: {
   onSave: (d: OrderFormValues, details: DetailRow[]) => Promise<unknown> | void;
   onCancel: () => void;
   notify: (m: string, t?: "success" | "error" | "info") => void;
   products?: ProductItem[];
   initialText?: string;
+  initialChannel?: "WHATSAPP" | "INSTAGRAM" | "OFFLINE" | "EXCEL";
+  initialParsed?: AiParseResponse | null;
   standalone?: boolean;
   onManual?: () => void;
   onParsed?: () => void;
+  onUpdateLogStatus?: (id: string, status: "REVIEWED" | "REJECTED") => Promise<boolean>;
 }) {
   const [text, setText] = useState(initialText);
-  const [channel, setChannel] = useState<"WHATSAPP" | "INSTAGRAM" | "OFFLINE" | "EXCEL">("WHATSAPP");
-  const [state, setState] = useState<"idle" | "loading" | "result" | "error">("idle");
+  const [channel, setChannel] = useState<"WHATSAPP" | "INSTAGRAM" | "OFFLINE" | "EXCEL">(
+    initialChannel,
+  );
+  const [state, setState] = useState<"idle" | "loading" | "result" | "error">(
+    initialParsed ? "result" : "idle",
+  );
   const [errorMsg, setErrorMsg] = useState("");
-  const [parsed, setParsed] = useState<AiParseResponse | null>(null);
+  const [parsed, setParsed] = useState<AiParseResponse | null>(initialParsed);
   const [forceOrderForm, setForceOrderForm] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const steps = (
     <div className="ai-steps">
@@ -79,12 +90,12 @@ export function AiPasteForm({
       const data = await aiApi.parse(text.trim(), channel);
       setParsed(data);
       setState("result");
-      notify(`Hasil AI (${data.intent}) berhasil dicatat ke riwayat database.`);
+      notify(`Pesan berhasil dianalisis sebagai ${data.intent}.`);
       onParsed?.();
     } catch (err) {
       const msg = extractApiError(
         err,
-        "Layanan Generative AI gagal memproses teks. Coba lagi atau gunakan input manual.",
+        "Gagal memproses pesan secara otomatis. Coba lagi atau gunakan input manual.",
       );
       setErrorMsg(msg);
       notify(msg, "error");
@@ -99,10 +110,10 @@ export function AiPasteForm({
         {standalone && steps}
         <div className="ai-loading">
           <span className="spinner" />
-          <h3>Backend sedang memproses teks dengan Gen AI...</h3>
+          <h3>Sedang memproses pesan...</h3>
           <p>
-            Mengklasifikasi intent serta mengekstrak pemesan, produk, jumlah, tenggat, dan rincian
-            melalui Express API (/api/v1/ai/parse).
+            Mengenali jenis pesan serta mengambil data pemesan, produk, jumlah, tenggat, dan rincian
+            secara otomatis.
           </p>
         </div>
       </>
@@ -115,7 +126,7 @@ export function AiPasteForm({
         {standalone && steps}
         <div className="ai-error-state">
           <span>!</span>
-          <h3>Gagal memproses teks melalui layanan Gen AI</h3>
+          <h3>Gagal memproses pesan</h3>
           <p>{errorMsg || "Coba lagi atau isi pesanan secara manual."}</p>
           <div>
             <button className="secondary-btn" onClick={() => setState("idle")}>
@@ -141,7 +152,7 @@ export function AiPasteForm({
 
         {parsed.serviceNotice && (
           <div className="service-notice-banner" role="status">
-            <b>Informasi layanan AI</b>
+            <b>Catatan peninjauan</b>
             <span>{parsed.serviceNotice}</span>
           </div>
         )}
@@ -149,18 +160,12 @@ export function AiPasteForm({
         <div className={`intent-banner intent-${parsed.intentCode.toLowerCase()}`}>
           <div>
             <span className="intent-pill">
-              Intent: <b>{parsed.intent}</b>
+              Kategori pesan: <b>{parsed.intent}</b>
               {typeof parsed.intentConfidence === "number"
                 ? ` (${Math.round(parsed.intentConfidence * 100)}%)`
                 : ""}
             </span>
             <p>{parsed.summary}</p>
-            <small>
-              Tersimpan di database <code>ai_parse_logs</code> ({parsed.modelName}
-              {parsed.promptVersion ? ` · prompt ${parsed.promptVersion}` : ""}
-              {typeof parsed.latencyMs === "number" ? ` · ${parsed.latencyMs} ms` : ""}) · ID:{" "}
-              {parsed.aiParseLogId.slice(0, 10)}
-            </small>
           </div>
           <button
             type="button"
@@ -178,27 +183,47 @@ export function AiPasteForm({
           <div className="non-order-card">
             <h3>Pesan bukan pemesanan baru</h3>
             <p>
-              Sistem mengklasifikasikan teks ini sebagai <b>{parsed.intent}</b> dan sudah
-              menyimpannya ke tabel <code>ai_parse_logs</code> untuk pemantauan admin.
+              Sistem mengenali pesan ini sebagai <b>{parsed.intent}</b> dan mencatatnya ke daftar
+              tindak lanjut agar tidak terlewat.
             </p>
             <div className="form-actions">
               <button
                 type="button"
                 className="secondary-btn"
+                disabled={updatingStatus}
                 onClick={() => setForceOrderForm(true)}
               >
                 Tetap Buat sebagai Pesanan
               </button>
               <button
                 type="button"
-                className="primary-btn"
+                className="secondary-btn"
+                disabled={updatingStatus}
                 onClick={() => {
                   setText("");
                   setParsed(null);
                   setState("idle");
                 }}
               >
-                Selesai &amp; Proses Pesan Baru
+                Simpan untuk Nanti
+              </button>
+              <button
+                type="button"
+                className="primary-btn"
+                disabled={updatingStatus}
+                onClick={async () => {
+                  if (onUpdateLogStatus) {
+                    setUpdatingStatus(true);
+                    const ok = await onUpdateLogStatus(parsed.aiParseLogId, "REVIEWED");
+                    setUpdatingStatus(false);
+                    if (!ok) return;
+                  }
+                  setText("");
+                  setParsed(null);
+                  setState("idle");
+                }}
+              >
+                {updatingStatus ? "Menyimpan..." : "Tandai Sudah Ditangani"}
               </button>
             </div>
           </div>
@@ -233,6 +258,7 @@ export function AiPasteForm({
               </div>
             </div>
             <OrderForm
+              key={parsed.aiParseLogId}
               products={products}
               initial={{
                 customer: parsed.extracted.customer,
@@ -246,7 +272,7 @@ export function AiPasteForm({
                 aiParseLogId: parsed.aiParseLogId,
               }}
               initialDetails={parsed.details}
-              autoQuantity={parsed.details.length > 0}
+              autoQuantity={!parsed.extracted.quantity && parsed.details.length > 0}
               requireReview={standalone}
               onSave={onSave}
               onCancel={onCancel}
@@ -265,10 +291,10 @@ export function AiPasteForm({
           <Icon name="spark" />
         </span>
         <div>
-          <b>Ubah pesan menjadi data pesanan &amp; klasifikasi intent (via Express Backend)</b>
+          <b>Ubah pesan menjadi data pesanan secara otomatis</b>
           <p>
-            Tempel pesan dari WhatsApp, Instagram, atau baris CSV/Excel. Permintaan diproses
-            melalui Backend API, dicatat ke database, lalu ditampilkan untuk Anda tinjau.
+            Tempel pesan dari WhatsApp, Instagram, atau baris Excel/CSV. Data akan diambil otomatis
+            agar dapat Anda tinjau sebelum disimpan.
           </p>
         </div>
       </div>

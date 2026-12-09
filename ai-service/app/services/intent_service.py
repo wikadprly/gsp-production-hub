@@ -73,12 +73,24 @@ class IntentService:
             self._model_version = "1.0.0"
             self._model_name = type(artifact).__name__
 
+        self._patch_sklearn_compat(self._pipeline)
+
         logger.info(
             "Intent model '%s' (v%s) loaded from %s",
             self._model_name,
             self._model_version,
             self._model_path,
         )
+
+    @staticmethod
+    def _patch_sklearn_compat(pipeline: Any) -> None:
+        """Compat shim: sklearn 1.9 removed `LogisticRegression.multi_class`,
+        while sklearn 1.7 still reads `self.multi_class` inside `predict_proba`."""
+        steps = getattr(pipeline, "steps", None)
+        estimators = [est for _, est in steps] if steps else [pipeline]
+        for est in estimators:
+            if type(est).__name__ == "LogisticRegression" and not hasattr(est, "multi_class"):
+                est.multi_class = "multinomial"
 
     def classify(self, raw_text: str) -> IntentResponse:
         """Klasifikasikan intent pesan (4 kelas) + cek ambiguitas."""
@@ -98,11 +110,15 @@ class IntentService:
             )
 
         if self._pipeline is not None:
-            probs = self._pipeline.predict_proba([cleaned])[0]
-            classes = self._pipeline.classes_
-            idx = int(np.argmax(probs))
-            raw_intent: IntentType = str(classes[idx])  # type: ignore[assignment]
-            confidence = round(float(probs[idx]), 4)
+            try:
+                probs = self._pipeline.predict_proba([cleaned])[0]
+                classes = self._pipeline.classes_
+                idx = int(np.argmax(probs))
+                raw_intent: IntentType = str(classes[idx])  # type: ignore[assignment]
+                confidence = round(float(probs[idx]), 4)
+            except Exception as exc:
+                logger.warning("Intent model gagal inferensi (%s), fallback ke rule-based", exc)
+                raw_intent, confidence = self._rule_based_classify(cleaned)
         else:
             raw_intent, confidence = self._rule_based_classify(cleaned)
 

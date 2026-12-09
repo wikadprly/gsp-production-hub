@@ -15,7 +15,7 @@ export function GuideModal({ onClose }: { onClose: () => void }) {
     [
       "queue",
       "Baca antrean prioritas",
-      "Dahulukan pesanan dengan badge risiko Tinggi dan tenggat terdekat.",
+      "Dahulukan pesanan dengan label risiko Tinggi dan tenggat terdekat.",
     ],
     [
       "check",

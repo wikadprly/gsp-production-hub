@@ -1,14 +1,19 @@
 import { Router } from "express";
 import { AiParseStatus, MessageIntent, OrderChannel, Prisma } from "@prisma/client";
 import { AiServiceError, parseOrderWithAi } from "../lib/ai-service";
-import { AppError, notFound, unprocessable } from "../lib/http-error";
+import { AppError, badRequest, notFound, unprocessable } from "../lib/http-error";
 import { parseNameListText } from "../lib/name-list-parser";
 import { INTENT_TO_LABEL } from "../lib/order-mapper";
 import { prisma } from "../lib/prisma";
 import type { AiLogItem, AiParseResponse } from "../lib/types";
 import { requireAdmin } from "../middlewares/auth.middleware";
 import { validateBody, validateQuery } from "../middlewares/validate.middleware";
-import { aiLogsQuerySchema, aiParseNamesSchema, aiParseSchema } from "../validators/schemas";
+import {
+  aiLogsQuerySchema,
+  aiParseNamesSchema,
+  aiParseSchema,
+  updateAiLogStatusSchema,
+} from "../validators/schemas";
 
 const router = Router();
 
@@ -20,7 +25,6 @@ router.post("/parse", requireAdmin, validateBody(aiParseSchema), async (req, res
 
   try {
     const result = await parseOrderWithAi({ text, sourceChannel });
-    const isOrder = result.intentCode === MessageIntent.PEMESANAN;
 
     const log = await prisma.aiParseLog.create({
       data: {
@@ -30,17 +34,19 @@ router.post("/parse", requireAdmin, validateBody(aiParseSchema), async (req, res
         intentConfidence: result.intentConfidence,
         extractedData: {
           ...result.extracted,
+          details: result.details as unknown as Prisma.InputJsonValue,
           detailsCount: result.details.length,
           uncertainFields: result.uncertainFields,
+          summary: result.summary,
           serviceMode: result.serviceMode,
           promptVersion: result.promptVersion,
           latencyMs: result.latencyMs,
         },
-        needsReview: isOrder,
-        status: isOrder ? AiParseStatus.DRAFT : AiParseStatus.REVIEWED,
+        needsReview: true,
+        status: AiParseStatus.DRAFT,
         modelName: result.modelName,
         createdById: req.user!.id,
-        reviewedAt: isOrder ? null : new Date(),
+        reviewedAt: null,
       },
     });
 
@@ -180,7 +186,7 @@ router.get("/logs/:id", requireAdmin, async (req, res, next) => {
       include: { order: { select: { orderCode: true } } },
     });
     if (!row) {
-      next(notFound("Riwayat AI parsing tidak ditemukan."));
+      next(notFound("Riwayat pemrosesan AI tidak ditemukan."));
       return;
     }
 
@@ -208,6 +214,93 @@ router.get("/logs/:id", requireAdmin, async (req, res, next) => {
     };
 
     res.json({ success: true, log: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch(
+  "/logs/:id/status",
+  requireAdmin,
+  validateBody(updateAiLogStatusSchema),
+  async (req, res, next) => {
+    try {
+      const logId = String(req.params.id);
+      const { status } = req.body as { status: "DRAFT" | "REVIEWED" | "REJECTED" };
+
+      const existing = await prisma.aiParseLog.findUnique({
+        where: { id: logId },
+        select: { id: true, status: true, orderId: true },
+      });
+
+      if (!existing) {
+        next(notFound("Riwayat pemrosesan AI tidak ditemukan."));
+        return;
+      }
+
+      if (existing.status === AiParseStatus.SAVED || existing.orderId) {
+        next(
+          badRequest("Riwayat yang sudah tersimpan menjadi pesanan tidak dapat diubah statusnya."),
+        );
+        return;
+      }
+
+      const nextStatus = status as AiParseStatus;
+      const updated = await prisma.aiParseLog.update({
+        where: { id: logId },
+        data: {
+          status: nextStatus,
+          needsReview: nextStatus === AiParseStatus.DRAFT,
+          reviewedAt: nextStatus === AiParseStatus.DRAFT ? null : new Date(),
+        },
+        include: { order: { select: { orderCode: true } } },
+      });
+
+      const item: AiLogItem = {
+        id: updated.id,
+        orderId: updated.orderId,
+        orderCode: updated.order?.orderCode ?? null,
+        sourceChannel: updated.sourceChannel,
+        rawText: updated.rawText,
+        intent: INTENT_TO_LABEL[updated.intent],
+        intentCode: updated.intent,
+        intentConfidence: updated.intentConfidence,
+        status: updated.status,
+        modelName: updated.modelName,
+        errorMessage: updated.errorMessage,
+        needsReview: updated.needsReview,
+        extractedData:
+          updated.extractedData &&
+          typeof updated.extractedData === "object" &&
+          !Array.isArray(updated.extractedData)
+            ? (updated.extractedData as Record<string, unknown>)
+            : null,
+        createdAt: updated.createdAt.toISOString(),
+        reviewedAt: updated.reviewedAt ? updated.reviewedAt.toISOString() : null,
+      };
+
+      res.json({ success: true, log: item });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete("/logs/:id", requireAdmin, async (req, res, next) => {
+  try {
+    const logId = String(req.params.id);
+    const existing = await prisma.aiParseLog.findUnique({
+      where: { id: logId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      next(notFound("Riwayat pemrosesan AI tidak ditemukan."));
+      return;
+    }
+
+    await prisma.aiParseLog.delete({ where: { id: logId } });
+    res.json({ success: true, ok: true, id: logId });
   } catch (err) {
     next(err);
   }

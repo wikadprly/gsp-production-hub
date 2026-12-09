@@ -75,7 +75,7 @@ export function OrdersPage({
       });
       setData(json);
     } catch (err) {
-      setError(extractApiError(err, "Gagal memuat daftar pesanan dari server backend."));
+      setError(extractApiError(err, "Gagal memuat daftar pesanan."));
     } finally {
       setLoading(false);
     }
@@ -124,7 +124,7 @@ export function OrdersPage({
     <>
       <PageTitle
         title="Daftar Pesanan"
-        subtitle={`${total.toLocaleString("id-ID")} pesanan ditemukan di database.`}
+        subtitle={`${total.toLocaleString("id-ID")} pesanan ditemukan.`}
         action={
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="secondary-btn" onClick={() => void handleExport()} disabled={exporting}>
@@ -203,7 +203,7 @@ export function OrdersPage({
           </div>
         ) : loading && !items.length ? (
           <div style={{ padding: "40px 24px", textAlign: "center", color: "#64748b" }}>
-            Memuat daftar pesanan dari database...
+            Memuat daftar pesanan...
           </div>
         ) : items.length ? (
           <OrderTable

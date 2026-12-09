@@ -19,7 +19,7 @@ export function HistoryList({ history }: { history: Order["history"] }) {
                 <Icon name="check" size={15} />
               </span>
               <p>
-                <b>{item.from ? `${item.from} ? ${item.to}` : `Pesanan dibuat ? ${item.to}`}</b>
+                <b>{item.from ? `${item.from} → ${item.to}` : `Pesanan dibuat → ${item.to}`}</b>
                 {item.note && (
                   <small style={{ display: "block", color: "#475569", marginTop: "2px" }}>
                     {item.note}

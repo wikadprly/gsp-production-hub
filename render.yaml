@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     rootDir: backend
-    buildCommand: corepack enable && pnpm install --frozen-lockfile=false && pnpm db:generate && pnpm build
+    buildCommand: corepack enable && pnpm install --prod=false --frozen-lockfile=false && pnpm db:generate && pnpm build
     startCommand: pnpm start
     healthCheckPath: /api/v1/health
     envVars:
@@ -21,7 +21,9 @@ services:
       - key: AI_SERVICE_URL
         sync: false
       - key: AI_SERVICE_TIMEOUT_MS
-        value: "25000"
+        value: "35000"
+      - key: RISK_SERVICE_TIMEOUT_MS
+        value: "10000"
       - key: RISK_STRICT_MODE
         value: "false"
 
@@ -40,7 +42,7 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
-      - key: PROMPT_VERSION
-        value: v1
+      - key: PARSER_PROMPT_VERSION
+        value: v3
       - key: ALLOWED_ORIGINS
         sync: false

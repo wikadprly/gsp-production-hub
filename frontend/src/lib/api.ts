@@ -1,5 +1,6 @@
 import { apiClient, setStoredToken } from "./api-client";
 import type {
+  AiLogItem,
   AiLogsListResponse,
   AiParseResponse,
   AuthUser,
@@ -163,7 +164,7 @@ export const aiApi = {
         sourceChannel,
       },
       {
-        timeout: 30000,
+        timeout: 45000,
       },
     );
     return data;
@@ -182,6 +183,19 @@ export const aiApi = {
     pageSize?: number;
   }) {
     const { data } = await apiClient.get<AiLogsListResponse>("/ai/logs", { params });
+    return data;
+  },
+  async updateLogStatus(id: string, status: "DRAFT" | "REVIEWED" | "REJECTED") {
+    const { data } = await apiClient.patch<{ success: boolean; log: AiLogItem }>(
+      `/ai/logs/${encodeURIComponent(id)}/status`,
+      { status },
+    );
+    return data.log;
+  },
+  async removeLog(id: string) {
+    const { data } = await apiClient.delete<{ success: boolean; ok: boolean; id: string }>(
+      `/ai/logs/${encodeURIComponent(id)}`,
+    );
     return data;
   },
 };

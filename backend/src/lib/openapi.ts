@@ -25,6 +25,9 @@ export const openApiSpec = {
       get: { summary: "Daftar pesanan dengan pencarian, filter status/tenggat, sorting, dan paginasi" },
       post: { summary: "Buat pesanan baru (validasi Joi + evaluasi risiko model ai-service)" },
     },
+    "/orders/export": {
+      get: { summary: "Ekspor daftar pesanan terfilter dalam format CSV UTF-8" },
+    },
     "/orders/{id}": {
       get: { summary: "Detail lengkap pesanan beserta rincian per orang, riwayat status, dan riwayat risiko" },
       patch: { summary: "Perbarui metadata pesanan (pembayaran, sisa pcs, catatan, desain)" },
@@ -47,6 +50,13 @@ export const openApiSpec = {
     },
     "/ai/logs": {
       get: { summary: "Ambil riwayat pemrosesan Gen AI yang tersimpan di PostgreSQL" },
+    },
+    "/ai/logs/{id}": {
+      get: { summary: "Ambil detail satu riwayat pemrosesan AI" },
+      delete: { summary: "Hapus satu catatan riwayat pemrosesan AI tanpa menghapus pesanan terkait" },
+    },
+    "/ai/logs/{id}/status": {
+      patch: { summary: "Perbarui status tindak lanjut riwayat AI (DRAFT, REVIEWED, REJECTED)" },
     },
   },
 };

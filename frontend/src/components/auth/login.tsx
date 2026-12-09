@@ -77,10 +77,6 @@ export function Login({
             {submitting ? "Memverifikasi..." : "Masuk"} <span>→</span>
           </button>
         </form>
-        <div className="demo-hint">
-          <b>Akun demo</b>
-          <span>admin@gspapparel.id · admin123</span>
-        </div>
       </section>
       <p className="login-footer">GSP Apparel · Semarang</p>
     </main>

@@ -148,7 +148,7 @@ dikerjakan di cabang tersendiri dan digabung melalui peninjauan kode anggota lai
 |---|---|---|---|
 | **Atha Renata** | fs338b6x0276 | AI Full-Stack Developer | Penanggung jawab pengujian dan integrasi frontend-backend. Membantu backend (CRUD pesanan, pembaruan status, dan logika antrean prioritas) bersama Wika; menghubungkan halaman frontend Alisha ke API backend; menyusun skenario dan data uji, menguji alur utama end-to-end, mencatat dan melacak bug, serta menyiapkan skenario demo. |
 | **Alisha Fatima Putri Kurniawan** | fs200b6x0149 | AI Full-Stack Developer | Penanggung jawab frontend. Merancang wireframe dan antarmuka admin, membangun halaman daftar pesanan, formulir pesanan, halaman peninjauan hasil AI parsing, tampilan antrean dan timeline dengan indikator tenggat, serta dashboard ringkasan, serta menghubungkan antarmuka ke API. |
-| **Wika Dwi Aprilia** | fs338b6x1778 | AI Full-Stack Developer | Penanggung jawab komunikasi dengan PIC UMKM dan backend. Merancang skema PostgreSQL, autentikasi admin, CRUD pesanan, pembaruan status, dan logika antrean prioritas pada API Next.js; mengintegrasikan web dengan database dan layanan AI bersama Ilham; menyampaikan konfirmasi scope, jadwal demo, dan feedback kepada PIC. |
+| **Wika Dwi Aprilia** | fs338b6x1778 | AI Full-Stack Developer | Penanggung jawab komunikasi dengan PIC UMKM dan backend. Merancang skema PostgreSQL, autentikasi admin, CRUD pesanan, pembaruan status, dan logika antrean prioritas pada Express REST API; mengintegrasikan web dengan database dan layanan AI bersama Ilham; menyampaikan konfirmasi scope, jadwal demo, dan feedback kepada PIC. |
 | **Febri Nur Ardian Syah** | ds631b6y0607 | Data Science Specialist | Menyusun data dictionary dan generator data pesanan sintetis (aturan kapasitas dan durasi tahap divalidasi dengan PIC); EDA; feature engineering; membangun dan mengevaluasi model skor risiko keterlambatan terhadap baseline; menyerahkan model dan fungsi inferensi kepada Ilham; menulis insight Data Science. |
 | **Kaila Talitha Putri** | ae200b6x0859 | AI Engineer | Merancang skema JSON dan prompt parsing pesanan, menyusun contoh uji (teks WhatsApp dan Excel sintetis), membandingkan minimal dua model Gen AI, mengevaluasi akurasi ekstraksi, dan menulis README perbandingan model. |
 | **Ilham Dwipangga Sunarko Putra** | ae338b6y0782 | AI Engineer | Penanggung jawab integrasi layanan AI dan deployment. Membangun layanan FastAPI (endpoint parse-order dan risk-score) beserta Swagger, validasi skema, penanganan error, pengelolaan API key, dan deployment layanan AI. |
@@ -263,6 +263,10 @@ dan berkurangnya komplain akibat keterlambatan.
 ## 10. Struktur Repositori & Dokumen Teknis
 
 ```
+ai-service/                   # Layanan FastAPI: AI Order Parsing (Gemini + Intent Model) & Model Risiko (Random Forest)
+  app/                        # main.py, config.py, routers/, schemas/, services/, prompts/
+  models/                     # intent_model.joblib, risk_model.joblib
+  tests/                      # Pytest suite (138 unit test)
 backend/                      # Decoupled Express REST API (/api/v1/*)
   prisma/
     schema.prisma             # Skema PostgreSQL (orders, items, status_histories, ai_parse_logs, risk_assessments)
@@ -283,11 +287,13 @@ frontend/                     # Decoupled Vite + React 19 + Tailwind CSS v4 + Ax
     index.css                 # Tailwind v4 + sistem desain responsif GSP Apparel
     lib/                      # api-client.ts (Axios), api.ts, types, constants, format
     components/               # auth, layout, orders, forms, detail, overlays, pages, ui
+scripts/
+  dev-ai.mjs                  # Launcher lintas-platform untuk menjalankan ai-service saat pnpm dev
 docs/
   mockup-and-design.md        # Mockup/wireframe & keputusan desain responsif
   api-contract.md             # Kontrak API FE <-> Express <-> Gen AI <-> Data Science
   deployment.md               # Panduan deploy free tier (Neon + Render + Netlify/Cloudflare Pages)
-render.yaml                   # Blueprint deploy Render Free Tier (Backend Express)
+render.yaml                   # Blueprint deploy Render Free Tier (Backend Express + AI Service FastAPI)
 ```
 
 ### Route Aplikasi Frontend
@@ -305,14 +311,15 @@ render.yaml                   # Blueprint deploy Render Free Tier (Backend Expre
 
 ## 11. Menjalankan Proyek
 
-Prasyarat: **Node.js 22+**, **pnpm**, dan **PostgreSQL** (lokal atau Neon).
+Prasyarat: **Node.js 22+**, **pnpm**, **Python 3.10+**, dan **PostgreSQL** (lokal atau Neon).
 
 ```bash
 pnpm install
 pnpm db:generate
 pnpm db:migrate
 pnpm db:seed
-pnpm dev            # Menjalankan Express API (http://localhost:4000/api/v1) & Vite Frontend (http://localhost:5173)
+pnpm dev            # Menjalankan Express API (4000), Vite Frontend (5173), & FastAPI AI Service (8000)
+pnpm dev:ai         # Menjalankan layanan FastAPI AI Service saja (http://localhost:8000)
 pnpm build          # Build produksi backend & frontend
 pnpm typecheck      # Cek TypeScript backend & frontend
 ```

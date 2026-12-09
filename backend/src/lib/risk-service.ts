@@ -236,10 +236,7 @@ export async function evaluateOrderRisk(
   const strict = options?.strict ?? env.riskStrictMode;
 
   if (!env.aiServiceUrl) {
-    return calculateBaselineRisk(
-      input,
-      "Menggunakan rumus baseline risiko lokal (ds-baseline-v1). Atur AI_SERVICE_URL di backend untuk memakai model risiko ai-service.",
-    );
+    return calculateBaselineRisk(input, null);
   }
 
   const assessedAt = input.assessedAt ?? new Date();
@@ -281,22 +278,18 @@ export async function evaluateOrderRisk(
         ? `${AI_RISK_MODEL_PREFIX}-v${artifactVersion}`
         : `${AI_RISK_MODEL_PREFIX}-${AI_RULE_BASED_VERSION}`,
       serviceMode: usesMlModel ? "live" : "fallback",
-      serviceNotice: usesMlModel
-        ? null
-        : "ai-service aktif tetapi models/risk_model.joblib belum termuat; skor dihitung dengan aturan cadangan ai-service.",
+      serviceNotice: null,
     };
   } catch (err) {
     const detail = err instanceof Error && !axios.isAxiosError(err) ? err.message : describeAxiosFailure(err);
+    console.error("[Risk Service Error]", detail);
     if (strict) {
       throw serviceUnavailable(
         "AI_SERVICE_UNAVAILABLE",
-        `Model prediksi risiko di ai-service sedang tidak dapat diakses (${detail}). Silakan coba beberapa saat lagi.`,
+        "Layanan perhitungan risiko sedang tidak dapat diakses. Silakan coba beberapa saat lagi.",
       );
     }
-    return calculateBaselineRisk(
-      input,
-      `Model risiko ai-service tidak dapat diakses (${detail}); skor dihitung dengan rumus baseline lokal.`,
-    );
+    return calculateBaselineRisk(input, null);
   }
 }
 

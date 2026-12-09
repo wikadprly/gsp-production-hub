@@ -3376,14 +3376,68 @@ td small {
   font-size: 13px;
   color: #334155;
 }
-.ai-log-text-cell {
-  max-width: 360px;
+.ai-history-table tbody tr {
+  cursor: default;
 }
-.ai-log-text-cell span {
+.ai-history-table td {
+  vertical-align: middle;
+}
+.ai-time-cell,
+.ai-nowrap-cell,
+.ai-action-cell {
+  white-space: nowrap;
+}
+.ai-time-cell b {
+  display: block;
+  font-size: 12.5px;
+  color: #0f172a;
+}
+.ai-time-cell small {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 11.5px;
+}
+.ai-log-text-cell {
+  min-width: 240px;
+  max-width: 390px;
+}
+.ai-log-preview-text {
   display: block;
   font-size: 13px;
   color: #334155;
-  line-height: 1.45;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.ai-status-cell {
+  white-space: nowrap;
+}
+.ai-order-link {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ai-order-link:hover {
+  text-decoration: underline;
+}
+.ai-order-link.is-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+.ai-order-link.is-pill:hover {
+  background: #dbeafe;
+  text-decoration: none;
 }
 .intent-chip {
   display: inline-flex;
@@ -3438,6 +3492,155 @@ td small {
 .ai-status-pill.status-rejected {
   background: #f1f5f9;
   color: #475569;
+}
+
+.ai-action-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 34px;
+  min-width: 126px;
+  padding: 0 11px;
+  border: 1px solid #dbe4ee;
+  border-radius: 8px;
+  background-color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ai-action-trigger svg {
+  width: 15px;
+  height: 15px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+
+.ai-action-trigger:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background-color: #f8fafc;
+}
+
+.ai-action-trigger.is-open {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.ai-action-trigger.is-open svg {
+  transform: rotate(180deg);
+}
+
+.ai-action-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-action-dropdown {
+  position: fixed;
+  z-index: 1200;
+  width: 196px;
+  padding: 6px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  display: grid;
+  gap: 3px;
+}
+
+.ai-action-dropdown.is-up {
+  transform: translateY(-100%);
+}
+
+.ai-dropdown-item {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ai-dropdown-item:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.ai-dropdown-item.is-info {
+  color: #0284c7;
+  font-weight: 650;
+}
+
+.ai-dropdown-item.is-info:hover {
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.ai-dropdown-divider {
+  height: 1px;
+  margin: 3px 4px;
+  background: #e2e8f0;
+}
+
+.ai-dropdown-item.is-danger {
+  background: #fef2f2;
+  color: #dc2626;
+  font-weight: 650;
+}
+
+.ai-dropdown-item.is-danger:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.ai-message-modal {
+  width: min(560px, calc(100vw - 32px));
+  padding: 24px;
+}
+
+.ai-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 14px;
+}
+
+.ai-message-full-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ai-message-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.ai-message-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .risk-recommendation-box {

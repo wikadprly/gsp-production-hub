@@ -49,7 +49,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <section className="login-card" style={{ textAlign: "center", padding: "48px 32px" }}>
           <span className="spinner" style={{ margin: "0 auto 14px" }} />
           <p style={{ color: "#64748b", fontSize: "13px" }}>
-            Menghubungkan ke Express API &amp; memeriksa sesi admin...
+            Memeriksa sesi admin...
           </p>
         </section>
       </main>

@@ -165,7 +165,7 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
     });
 
     if (!product) {
-      next(badRequest(`Produk "${data.product}" tidak ditemukan di master produk.`));
+      next(badRequest(`Produk "${data.product}" tidak ditemukan.`));
       return;
     }
 
@@ -259,7 +259,7 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
               fromStatus: null,
               toStatus: OrderStatus.PENGAJUAN,
               note: data.aiParseLogId
-                ? "Pesanan dibuat dari hasil tinjauan AI parsing"
+                ? "Pesanan dibuat dari hasil analisis AI"
                 : "Pesanan baru dicatat admin",
               changedById: adminId,
               changedAt: now,

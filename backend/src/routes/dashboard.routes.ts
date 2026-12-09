@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { MessageIntent, OrderStatus, RiskCategory } from "@prisma/client";
-import { env } from "../config/env";
 import {
   buildDsRecommendations,
   isAiRiskModelVersion,
@@ -147,11 +146,7 @@ router.get("/", requireAdmin, async (_req, res, next) => {
       dsInsights: {
         modelVersion: latestRiskAssessment?.modelVersion || "ds-baseline-v1",
         serviceMode: isAiRiskModelVersion(latestRiskAssessment?.modelVersion) ? "live" : "fallback",
-        serviceNotice: isAiRiskModelVersion(latestRiskAssessment?.modelVersion)
-          ? null
-          : env.aiServiceUrl
-            ? "Penilaian risiko terakhir memakai rumus baseline lokal (ds-baseline-v1) karena model risiko ai-service tidak dapat diakses. Klik 'Hitung ulang risiko' setelah ai-service aktif."
-            : "Prediksi risiko memakai rumus baseline lokal (ds-baseline-v1). Atur AI_SERVICE_URL untuk memakai model risiko ai-service.",
+        serviceNotice: null,
         riskDistribution: {
           rendah: lowRiskCount,
           sedang: mediumRiskCount,

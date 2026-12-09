@@ -34,7 +34,7 @@ export function validateQuery(schema: Joi.ObjectSchema) {
         path: d.path.join("."),
         message: d.message,
       }));
-      next(badRequest(issues[0]?.message || "Parameter query tidak valid.", issues));
+      next(badRequest(issues[0]?.message || "Parameter pencarian atau filter tidak valid.", issues));
       return;
     }
     req.query = value;

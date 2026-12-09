@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_AI_SERVICE_DIR = Path(__file__).resolve().parent.parent
+_ROOT_DIR = _AI_SERVICE_DIR.parent
+
 
 class Settings(BaseSettings):
-    """Centralised configuration — values come from env vars or `.env`."""
+    """Centralised configuration — values come from env vars, root `.env`, or `ai-service/.env`."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(_ROOT_DIR / ".env"), str(_AI_SERVICE_DIR / ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -20,7 +24,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     PORT: int = 8000
 
-    ALLOWED_ORIGINS: str = "http://localhost:3000"
+    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
 
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"

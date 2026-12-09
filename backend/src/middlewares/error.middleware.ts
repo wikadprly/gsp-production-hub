@@ -2,10 +2,10 @@ import type { NextFunction, Request, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { AppError } from "../lib/http-error";
 
-export function notFoundHandler(req: Request, res: Response) {
+export function notFoundHandler(_req: Request, res: Response) {
   res.status(404).json({
     success: false,
-    error: `Endpoint ${req.method} ${req.originalUrl} tidak ditemukan.`,
+    error: "Halaman atau layanan yang diminta tidak ditemukan.",
     code: "ROUTE_NOT_FOUND",
   });
 }
@@ -29,7 +29,7 @@ export function errorHandler(
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({
       success: false,
-      error: "Format JSON pada body request tidak valid.",
+      error: "Format data yang dikirim tidak valid.",
       code: "INVALID_JSON",
     });
     return;
@@ -47,7 +47,7 @@ export function errorHandler(
     if (err.code === "P2025") {
       res.status(404).json({
         success: false,
-        error: "Data yang dimaksud tidak ditemukan di database.",
+        error: "Data yang dimaksud tidak ditemukan.",
         code: "NOT_FOUND",
       });
       return;
@@ -58,8 +58,7 @@ export function errorHandler(
     console.error("[Database Connection Error]", err.message);
     res.status(503).json({
       success: false,
-      error:
-        "Tidak dapat terhubung ke database PostgreSQL. Pastikan layanan database aktif dan coba lagi.",
+      error: "Layanan sedang mengalami gangguan koneksi. Silakan coba beberapa saat lagi.",
       code: "DATABASE_UNAVAILABLE",
     });
     return;
@@ -68,7 +67,7 @@ export function errorHandler(
   console.error("[Unhandled Express Error]", err);
   res.status(500).json({
     success: false,
-    error: "Terjadi kesalahan internal pada server. Silakan coba beberapa saat lagi.",
+    error: "Terjadi kesalahan pada sistem. Silakan coba beberapa saat lagi.",
     code: "INTERNAL_SERVER_ERROR",
   });
 }

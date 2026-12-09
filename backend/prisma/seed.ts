@@ -16,6 +16,7 @@ import {
   UserRole,
 } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
+import { evaluateOrderRisk } from "../src/lib/risk-service";
 
 const prisma = new PrismaClient();
 
@@ -401,7 +402,10 @@ function buildRiskReason(
   requiresEmbroidery: boolean,
   remainingQty: number,
 ): string {
-  if (row.status === OrderStatus.SELESAI || row.status === OrderStatus.DIKIRIM) {
+  if (row.status === OrderStatus.DIKIRIM) {
+    return "Pesanan sudah selesai diproduksi dan dikirim ke pelanggan.";
+  }
+  if (row.status === OrderStatus.SELESAI) {
     return "Pesanan sudah selesai diproduksi.";
   }
   const daysToDeadline = Math.round(
@@ -412,6 +416,9 @@ function buildRiskReason(
     : "";
   if (daysToDeadline < 0) {
     return `Tenggat terlewati ${Math.abs(daysToDeadline)} hari, estimasi sisa pengerjaan ${row.estimatedRemainingDays} hari${embroideryNote}.`;
+  }
+  if (daysToDeadline === 0) {
+    return `Tenggat jatuh hari ini, estimasi sisa pengerjaan ${row.estimatedRemainingDays} hari${embroideryNote}.`;
   }
   return `Tenggat ${daysToDeadline} hari lagi, estimasi sisa pengerjaan ${row.estimatedRemainingDays} hari${embroideryNote}.`;
 }
@@ -436,7 +443,13 @@ function buildStatusHistoryEntries(
     return entries;
   }
 
-  const spanMs = Math.max(DAY_MS, row.riskAssessedAt.getTime() - row.receivedAt.getTime());
+  const endAt =
+    row.status === OrderStatus.SELESAI || row.status === OrderStatus.DIKIRIM
+      ? row.deadlineAt.getTime() >= row.receivedAt.getTime()
+        ? row.deadlineAt
+        : row.riskAssessedAt
+      : row.riskAssessedAt;
+  const spanMs = Math.max(DAY_MS, endAt.getTime() - row.receivedAt.getTime());
 
   entries.push({
     orderId,
@@ -464,16 +477,151 @@ function buildStatusHistoryEntries(
     return entries;
   }
 
+  const finishedAt = new Date(row.receivedAt.getTime() + Math.round(spanMs * 0.85));
   entries.push({
     orderId,
     fromStatus: OrderStatus.PRODUKSI,
     toStatus: OrderStatus.SELESAI,
     note: "Produksi selesai",
     changedById: adminId,
-    changedAt: row.riskAssessedAt,
+    changedAt: finishedAt,
+  });
+
+  if (row.status === OrderStatus.SELESAI) {
+    return entries;
+  }
+
+  entries.push({
+    orderId,
+    fromStatus: OrderStatus.SELESAI,
+    toStatus: OrderStatus.DIKIRIM,
+    note: "Pesanan telah dikirim ke pemesan",
+    changedById: adminId,
+    changedAt: new Date(finishedAt.getTime() + DAY_MS),
   });
 
   return entries;
+}
+
+/**
+ * Menyelaraskan status historis 3.000 baris dataset agar tampilan operasional UMKM realistis:
+ * - Pesanan lama (lewat tenggat > 3 hari) otomatis ditutup menjadi Selesai / Dikirim agar
+ *   dashboard tidak menampilkan ribuan pesanan terlambat ratusan hari.
+ * - Maksimal 24 pesanan terpilih (skala realistis UMKM konveksi) tetap aktif pada jendela
+ *   waktu sekarang (terdiri dari beberapa terlambat 1–3 hari, mendekati tenggat H-0..H-3,
+ *   serta antrean 4–25 hari ke depan) dengan distribusi status Pengajuan/Diterima/Produksi.
+ */
+function normalizeOperationalOrders(orders: ParsedExcelRow[]): {
+  rows: ParsedExcelRow[];
+  activeRefs: Set<number>;
+} {
+  const now = new Date();
+  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const todayMs = todayUtc.getTime();
+
+  const cloned = orders.map((row) => ({ ...row }));
+  const diffDays = (d: Date) => Math.round((d.getTime() - todayMs) / DAY_MS);
+
+  // Pilih kandidat pesanan aktif yang masuk akal untuk kapasitas UMKM konveksi (<= 100 pcs diutamakan)
+  const sortedByReasonableQty = [...cloned].sort((a, b) => {
+    const aSmall = a.quantity <= 80 ? 0 : 1;
+    const bSmall = b.quantity <= 80 ? 0 : 1;
+    return aSmall - bSmall || a.deadlineAt.getTime() - b.deadlineAt.getTime();
+  });
+
+  const overdueCandidates = sortedByReasonableQty.filter((r) => {
+    const d = diffDays(r.deadlineAt);
+    return d >= -3 && d <= -1;
+  });
+  const approachingCandidates = sortedByReasonableQty.filter((r) => {
+    const d = diffDays(r.deadlineAt);
+    return d >= 0 && d <= 3;
+  });
+  const upcomingCandidates = sortedByReasonableQty.filter((r) => {
+    const d = diffDays(r.deadlineAt);
+    return d >= 4 && d <= 25;
+  });
+
+  const activeRefs = new Set<number>();
+  const pick = (list: ParsedExcelRow[], maxCount: number) => {
+    let picked = 0;
+    for (const row of list) {
+      if (picked >= maxCount) break;
+      if (activeRefs.has(row.sourceRowRef)) continue;
+      activeRefs.add(row.sourceRowRef);
+      picked += 1;
+    }
+  };
+
+  pick(overdueCandidates, 3);
+  pick(approachingCandidates, 6);
+  pick(upcomingCandidates, 15);
+
+  // Fallback bila seed dijalankan di luar rentang kalender 2026: geser 24 baris terakhir relatif ke hari ini
+  if (activeRefs.size < 12) {
+    const fallbackOffsets = [
+      -3, -2, -1, 0, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 17, 19, 21, 23, 25,
+    ];
+    const tail = cloned.slice(-fallbackOffsets.length);
+    tail.forEach((row, idx) => {
+      const offset = fallbackOffsets[idx] ?? 7;
+      const deadline = new Date(todayMs + offset * DAY_MS);
+      const duration = Math.max(4, Math.min(18, row.estimatedDurationDays));
+      const received = new Date(deadline.getTime() - duration * DAY_MS);
+      row.deadlineAt = deadline;
+      row.receivedAt = received;
+      row.estimatedDurationDays = duration;
+      activeRefs.add(row.sourceRowRef);
+    });
+  }
+
+  let activeIdx = 0;
+  for (const row of cloned) {
+    const d = diffDays(row.deadlineAt);
+
+    if (activeRefs.has(row.sourceRowRef)) {
+      const targetStatus: OrderStatus =
+        d < 0
+          ? OrderStatus.PRODUKSI
+          : d <= 3
+            ? activeIdx % 3 === 0
+              ? OrderStatus.DITERIMA
+              : OrderStatus.PRODUKSI
+            : activeIdx % 3 === 0
+              ? OrderStatus.PENGAJUAN
+              : activeIdx % 3 === 1
+                ? OrderStatus.DITERIMA
+                : OrderStatus.PRODUKSI;
+      activeIdx += 1;
+
+      row.status = targetStatus;
+      row.riskAssessedAt = now;
+      if (row.receivedAt.getTime() > todayMs) {
+        row.receivedAt = new Date(todayMs - Math.min(5, row.estimatedDurationDays) * DAY_MS);
+      }
+      row.estimatedRemainingDays =
+        targetStatus === OrderStatus.PRODUKSI
+          ? Math.max(2, Math.round(row.estimatedDurationDays * 0.55))
+          : Math.max(3, row.estimatedDurationDays);
+      if (row.paymentStatus === PaymentStatus.BELUM_BAYAR && targetStatus === OrderStatus.PRODUKSI) {
+        row.paymentStatus = PaymentStatus.DP;
+      }
+      continue;
+    }
+
+    // Pesanan di luar jendela aktif dianggap historis (sudah Selesai atau Dikirim)
+    const isOld = d < -10;
+    row.status = isOld || row.sourceRowRef % 5 !== 0 ? OrderStatus.DIKIRIM : OrderStatus.SELESAI;
+    row.estimatedRemainingDays = 0;
+    row.riskScore = 0;
+    row.riskCategory = RiskCategory.RENDAH;
+    row.riskAssessedAt = row.deadlineAt.getTime() < todayMs ? row.deadlineAt : todayUtc;
+    if (row.status === OrderStatus.DIKIRIM) {
+      row.paymentStatus = PaymentStatus.LUNAS;
+    }
+  }
+
+  return { rows: cloned, activeRefs };
 }
 
 function buildSampleItemDetails(
@@ -691,25 +839,35 @@ function getFallbackDataset(): {
 async function main() {
   const startedAt = Date.now();
   const isDryRun = process.argv.includes("--dry-run");
-  const excelPath = path.resolve(
-    process.cwd(),
-    process.env.SEED_EXCEL_PATH ?? DEFAULT_EXCEL_FILENAME,
-  );
+  const isReset = process.argv.includes("--reset") || process.env.SEED_RESET === "true";
+  const candidateExcelPaths = [
+    process.env.SEED_EXCEL_PATH ? path.resolve(process.cwd(), process.env.SEED_EXCEL_PATH) : null,
+    path.resolve(__dirname, "../../ai-service/data/synthetic/Data_Dummy_GSP_Apparel (1).xlsx"),
+    path.resolve(__dirname, "../../ai-service/data/synthetic/Data_Dummy_GSP_Apparel (2).xlsx"),
+    path.resolve(__dirname, "../../Data_Dummy_GSP_Apparel (2).xlsx"),
+    path.resolve(__dirname, "../../Data_Dummy_GSP_Apparel (1).xlsx"),
+    path.resolve(process.cwd(), DEFAULT_EXCEL_FILENAME),
+  ].filter((p): p is string => Boolean(p));
+  const excelPath = candidateExcelPaths.find((p) => existsSync(p)) ?? candidateExcelPaths[0];
   const envLimit = process.env.SEED_LIMIT ? Number(process.env.SEED_LIMIT) : undefined;
   const limit = envLimit && Number.isFinite(envLimit) && envLimit > 0 ? envLimit : undefined;
 
   let dataset: { orders: ParsedExcelRow[]; parsingByRow: Map<number, string> };
-  if (existsSync(excelPath)) {
+  if (excelPath && existsSync(excelPath)) {
     console.log(
       `Membaca file Excel: ${path.basename(excelPath)}${limit ? ` (limit ${limit})` : ""}...`,
     );
     dataset = readExcelDataset(excelPath, limit);
   } else {
     console.warn(
-      `⚠ File "${path.basename(excelPath)}" tidak ditemukan. Menggunakan data fallback sintetis.`,
+      `⚠ File dataset Excel tidak ditemukan. Menggunakan data fallback sintetis.`,
     );
     dataset = getFallbackDataset();
   }
+
+  const normalized = normalizeOperationalOrders(dataset.orders);
+  dataset.orders = normalized.rows;
+  const activeRefs = normalized.activeRefs;
 
   if (isDryRun) {
     console.log(
@@ -768,7 +926,20 @@ async function main() {
   }
   console.log(`✔ ${productMap.size} produk master siap.`);
 
-  // 3. Cek baris yang sudah pernah di-seed agar proses idempotent
+  // 3. Jika --reset, bersihkan data hasil seed lama (sourceRowRef != null) agar segar kembali
+  if (isReset) {
+    const deletedLogs = await prisma.aiParseLog.deleteMany({
+      where: { sourceRowRef: { not: null } },
+    });
+    const deletedOrders = await prisma.order.deleteMany({
+      where: { sourceRowRef: { not: null } },
+    });
+    console.log(
+      `↻ Reset seed: ${deletedOrders.count} pesanan & ${deletedLogs.count} log hasil seed lama dihapus.`,
+    );
+  }
+
+  // Cek baris yang sudah pernah di-seed agar proses idempotent
   const existingOrders = await prisma.order.findMany({
     where: { sourceRowRef: { not: null } },
     select: { sourceRowRef: true },
@@ -782,6 +953,7 @@ async function main() {
     );
   } else {
     const orderCreateRows: Prisma.OrderCreateManyInput[] = [];
+    const riskModelByRef = new Map<number, string>();
 
     for (const row of rowsToInsert) {
       const product = productMap.get(row.productName);
@@ -799,6 +971,38 @@ async function main() {
       );
       const orderSeq = String(row.sourceRowRef - 1).padStart(4, "0");
 
+      let riskScore = row.riskScore;
+      let riskCategory = row.riskCategory;
+      let riskReason = buildRiskReason(row, product.requiresEmbroidery, remainingQty);
+      let modelVersion = "excel-baseline-v1";
+
+      // Evaluasi ulang 24 pesanan aktif memakai model ML ai-service (atau baseline terkalibrasi hari ini)
+      if (activeRefs.has(row.sourceRowRef)) {
+        const evaluated = await evaluateOrderRisk(
+          {
+            productName: row.productName,
+            status: row.status,
+            quantity: row.quantity,
+            remainingQty,
+            deadlineAt: row.deadlineAt,
+            assessedAt: row.riskAssessedAt,
+            estimatedDurationDays: row.estimatedDurationDays,
+            estimatedRemainingDays: row.estimatedRemainingDays,
+            requiresEmbroidery: product.requiresEmbroidery,
+            embroideryBatchSize: 12,
+          },
+          { strict: false },
+        );
+        riskScore = evaluated.score;
+        riskCategory = evaluated.category;
+        riskReason = evaluated.reason;
+        modelVersion = evaluated.modelVersion;
+        row.riskScore = riskScore;
+        row.riskCategory = riskCategory;
+      }
+
+      riskModelByRef.set(row.sourceRowRef, modelVersion);
+
       orderCreateRows.push({
         orderCode: `GSP-${orderSeq}`,
         taskName: row.taskName,
@@ -814,9 +1018,9 @@ async function main() {
         deadlineAt: row.deadlineAt,
         estimatedDurationDays: row.estimatedDurationDays,
         estimatedRemainingDays: row.estimatedRemainingDays,
-        riskScore: row.riskScore,
-        riskCategory: row.riskCategory,
-        riskReason: buildRiskReason(row, product.requiresEmbroidery, remainingQty),
+        riskScore,
+        riskCategory,
+        riskReason,
         riskAssessedAt: row.riskAssessedAt,
         designUrl: "https://drive.google.com/",
         sourceRowRef: row.sourceRowRef,
@@ -874,7 +1078,7 @@ async function main() {
         estimatedRemainingDays: row.estimatedRemainingDays,
         deadlineAtSnapshot: row.deadlineAt,
         statusAtSnapshot: row.status,
-        modelVersion: "excel-baseline-v1",
+        modelVersion: riskModelByRef.get(row.sourceRowRef) ?? "excel-baseline-v1",
         assessedAt: row.riskAssessedAt,
       });
 
@@ -903,18 +1107,19 @@ async function main() {
         });
       }
 
-      // Sampel rincian per orang untuk 10 pesanan garmen aktif pertama (untuk demo Detail Page)
+      // Sampel rincian per orang untuk 10 pesanan garmen aktif (untuk demo Detail Page)
       if (
         sampleGarmentCount < 10 &&
         product.requiresEmbroidery &&
         row.status !== OrderStatus.SELESAI &&
-        row.quantity <= 60
+        row.status !== OrderStatus.DIKIRIM &&
+        row.quantity <= 80
       ) {
         const sampleRows = buildSampleItemDetails(
           saved.id,
           row.quantity,
           row.status === OrderStatus.PRODUKSI ? 0.4 : 0,
-          product.name,
+          row.productName,
         );
         sampleItemDetails.push(...sampleRows);
         const completedSample = sampleRows.filter((item) => item.isCompleted).length;
@@ -971,19 +1176,22 @@ async function main() {
 
   if (nonOrderToInsert.length > 0) {
     await prisma.aiParseLog.createMany({
-      data: nonOrderToInsert.map((sample) => ({
-        sourceChannel: sample.sourceChannel,
-        sourceRowRef: sample.sourceRowRef,
-        rawText: sample.rawText,
-        intent: sample.intent,
-        intentConfidence: sample.intentConfidence,
-        extractedData: sample.extractedData,
-        needsReview: false,
-        status: AiParseStatus.REVIEWED,
-        modelName: "dataset-seed",
-        createdById: admin.id,
-        reviewedAt: new Date(),
-      })),
+      data: nonOrderToInsert.map((sample, idx) => {
+        const needsFollowUp = idx < 2;
+        return {
+          sourceChannel: sample.sourceChannel,
+          sourceRowRef: sample.sourceRowRef,
+          rawText: sample.rawText,
+          intent: sample.intent,
+          intentConfidence: sample.intentConfidence,
+          extractedData: sample.extractedData,
+          needsReview: needsFollowUp,
+          status: needsFollowUp ? AiParseStatus.DRAFT : AiParseStatus.REVIEWED,
+          modelName: "dataset-seed",
+          createdById: admin.id,
+          reviewedAt: needsFollowUp ? null : new Date(),
+        };
+      }),
     });
     console.log(`✔ ${nonOrderToInsert.length} contoh log intent non-pesanan disimpan.`);
   }

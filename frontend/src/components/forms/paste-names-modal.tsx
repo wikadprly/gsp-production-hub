@@ -32,7 +32,7 @@ export function PasteNamesModal({
       }
       onApply(rows);
     } catch (err) {
-      setError(extractApiError(err, "Gagal menghubungi server untuk memproses daftar nama."));
+      setError(extractApiError(err, "Gagal memproses daftar nama. Silakan coba lagi."));
     } finally {
       setLoading(false);
     }

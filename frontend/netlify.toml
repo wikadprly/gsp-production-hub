@@ -1,6 +1,6 @@
 [build]
   base = "frontend"
-  command = "corepack enable && pnpm install --frozen-lockfile=false && pnpm build"
+  command = "corepack enable && pnpm install --prod=false --frozen-lockfile=false && pnpm build"
   publish = "dist"
 
 [[redirects]]

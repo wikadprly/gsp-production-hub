@@ -27,7 +27,7 @@ export function setStoredToken(token: string | null): void {
 export const apiClient = axios.create({
   baseURL,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 30000,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
@@ -49,16 +49,16 @@ export function extractApiError(error: unknown, fallbackMessage: string): string
     if (serverMessage) return serverMessage;
 
     if (error.code === "ECONNABORTED") {
-      return "Permintaan ke server melebihi batas waktu (timeout). Periksa koneksi dan coba lagi.";
+      return "Permintaan melebihi batas waktu. Periksa koneksi internet Anda dan coba lagi.";
     }
     if (!error.response) {
-      return "Tidak dapat terhubung ke server API backend. Pastikan server aktif dan koneksi internet stabil.";
+      return "Tidak dapat terhubung ke layanan. Periksa koneksi internet Anda dan coba lagi.";
     }
     if (error.response.status === 401) {
       return "Sesi Anda telah berakhir. Silakan login kembali.";
     }
     if (error.response.status === 503) {
-      return "Layanan backend atau database sedang tidak tersedia. Coba beberapa saat lagi.";
+      return "Layanan sedang tidak tersedia sementara. Silakan coba beberapa saat lagi.";
     }
   }
   if (error instanceof Error && error.message) {

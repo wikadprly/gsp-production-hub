@@ -126,7 +126,7 @@ export function OrderDetailsCard({
             setRows((current) => [...current, ...normalizedNew]);
             setDirty(true);
             setPasteNames(false);
-            notify("Daftar nama ditambahkan. Klik Simpan Rincian untuk menyimpan ke database.");
+            notify("Daftar nama ditambahkan. Klik Simpan Rincian untuk menyimpan perubahan.");
           }}
         />
       )}

@@ -60,7 +60,7 @@ export function parseNameListText(text: string, productName?: string): DetailRow
 
   for (const candidate of candidates) {
     const cleaned = candidate.replace(/^\d+[.)]\s*/, "").replace(/^[-•*]\s*/, "").trim();
-    const sizeMatch = cleaned.match(/\b(XXXL|XXL|XL|XS|S|M|L)\b/i);
+    const sizeMatch = cleaned.match(/(?<![A-Za-z.])\b(XXXL|XXL|XL|XS|S|M|L)\b(?!\.)/i);
     const sleeveMatch = cleaned.match(/\b(pendek|panjang)\b/i);
     if (!sizeMatch && !sleeveMatch) continue;
 

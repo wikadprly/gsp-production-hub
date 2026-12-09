@@ -20,8 +20,8 @@ export function ConfirmModal({
         </span>
         <h2>Hapus pesanan?</h2>
         <p>
-          Pesanan <b>{order.id}</b> dari {order.customer} akan dihapus secara permanen dari
-          database. Tindakan ini tidak dapat dibatalkan.
+          Pesanan <b>{order.id}</b> dari {order.customer} akan dihapus secara permanen. Tindakan ini
+          tidak dapat dibatalkan.
         </p>
         <div>
           <button className="secondary-btn" onClick={onClose} disabled={loading}>

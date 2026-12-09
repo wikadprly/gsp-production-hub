@@ -83,7 +83,7 @@ export const updateOrderSchema = Joi.object({
 })
   .min(1)
   .messages({
-    "object.min": "Minimal satu field pembaruan harus disertakan.",
+    "object.min": "Minimal satu data perubahan harus diisi.",
   });
 
 export const updateOrderStatusSchema = Joi.object({
@@ -143,4 +143,15 @@ export const aiLogsQuerySchema = Joi.object({
   status: Joi.string().valid("DRAFT", "REVIEWED", "SAVED", "REJECTED", "FAILED", "").default(""),
   page: Joi.number().integer().min(1).default(1),
   pageSize: Joi.number().integer().min(5).max(50).default(15),
+});
+
+export const updateAiLogStatusSchema = Joi.object({
+  status: Joi.string()
+    .valid("DRAFT", "REVIEWED", "REJECTED")
+    .required()
+    .messages({
+      "any.only":
+        "Status hanya dapat diubah ke Menunggu Tindak Lanjut, Sudah Ditangani, atau Diabaikan.",
+      "any.required": "Status baru wajib dipilih.",
+    }),
 });
