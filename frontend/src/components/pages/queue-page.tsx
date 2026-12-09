@@ -33,7 +33,7 @@ export function QueuePage({
       <>
         <PageTitle
           title="Antrean & Timeline Produksi"
-          subtitle="Urutan prioritas otomatis berdasarkan prediksi risiko keterlambatan Data Science."
+          subtitle="Urutan prioritas otomatis berdasarkan prediksi risiko keterlambatan."
         />
         <ErrorBanner
           title="Gagal memuat antrean prioritas"
@@ -107,7 +107,7 @@ export function QueuePage({
         <section className="card ds-panel" style={{ marginBottom: "18px" }}>
           <div className="card-heading">
             <div>
-              <h2>Rekomendasi Prioritas Data Science</h2>
+              <h2>Rekomendasi Prioritas</h2>
               <p>Saran tindakan berdasarkan skor risiko, tenggat, dan kapasitas mesin bordir.</p>
             </div>
           </div>

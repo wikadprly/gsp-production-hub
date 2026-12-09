@@ -90,54 +90,74 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 
 ---
 
-## 3. Kontrak Backend Express <-> Tim Gen AI (FastAPI)
+## 3. Kontrak Backend Express <-> Tim Gen AI (`ai-service` FastAPI)
 
-Konfigurasi env di backend: `AI_SERVICE_URL=https://<genai-service-host>`
+Konfigurasi env di backend:
+- `AI_SERVICE_URL=http://localhost:8000` (atau `https://<ai-service-host>`)
+- `AI_SERVICE_TIMEOUT_MS=25000` (harus lebih besar dari `GEMINI_TIMEOUT_MS` minimum `10000` ms di `ai-service`)
+
+### `GET {AI_SERVICE_URL}/health`
+Dipanggil oleh `GET /api/v1/health` backend untuk memantau status layanan AI serta kesiapan `GEMINI_API_KEY`.
 
 ### `POST {AI_SERVICE_URL}/parse-order`
-**Request (dikirim oleh Backend via Axios, timeout 8000ms):**
+**Request (dikirim oleh Backend via Axios):**
 ```json
 {
-  "text": "Selamat sore Kak, mau pesan Kemeja PDH Organisasi 40 pcs atas nama HMJ Manajemen deadline 20 Desember 2026. Bordir logo dada kiri."
+  "teks": "Sore kak, mau pesan kaus 3 lusin atas nama HMJ Manajemen, deadline 20 Desember. DP dulu ya.",
+  "sumber": "whatsapp",
+  "tanggal_pesan": "2026-12-05"
+}
+```
+- `teks`: 3–5.000 karakter.
+- `sumber`: `"whatsapp"` (default untuk WhatsApp/Instagram/Offline) atau `"excel"` (untuk `sourceChannel: "EXCEL"`).
+- `tanggal_pesan`: format ISO `YYYY-MM-DD`, dipakai `ai-service` untuk menghitung tenggat relatif.
+
+**Response `200 OK` (saat berhasil):**
+```json
+{
+  "berhasil": true,
+  "data": {
+    "intent": "pesanan_baru",
+    "tugas": "HMJ Manajemen",
+    "barang": "Kaos",
+    "jumlah": 36,
+    "deadline": "2026-12-20",
+    "harga": null,
+    "pembayaran": "DP",
+    "catatan": null,
+    "field_tidak_yakin": []
+  },
+  "model_ai": "gemini-3.5-flash-lite",
+  "versi_prompt": "v1",
+  "latency_ms": 1240,
+  "pesan_error": null
 }
 ```
 
-**Response `200 OK`:**
+**Response `200 OK` (saat Gemini gagal di `ai-service`):**
 ```json
 {
-  "intent": "PEMESANAN",
-  "intent_confidence": 0.94,
-  "model_name": "gemini-2.0-flash",
-  "customer": "HMJ Manajemen",
-  "product": "Kemeja PDH Organisasi",
-  "quantity": 40,
-  "deadline": "2026-12-20",
-  "notes": "Bordir logo dada kiri.",
-  "details": [
-    {
-      "name": "Lia Prameswari",
-      "size": "M",
-      "sleeve": "Pendek",
-      "nameTag": "LIA",
-      "logo": "Dada kiri",
-      "extra": "",
-      "notes": "",
-      "uncertain": false,
-      "completed": false,
-      "completedAt": null
-    }
-  ]
+  "berhasil": false,
+  "data": null,
+  "model_ai": "gemini-3.5-flash-lite",
+  "versi_prompt": "v1",
+  "latency_ms": 512,
+  "pesan_error": "GEMINI_API_KEY belum dikonfigurasi di ai-service."
 }
 ```
 
-**Ketentuan Nilai Enum:**
-- `intent`: `"PEMESANAN" | "TANYA_PRODUK" | "KELUHAN" | "LAINNYA"`
-- `product`: salah satu dari 8 produk master (`Kemeja PDH Organisasi`, `Jaket Angkatan`, `Vest`, `Kaos`, `Lanyard`, `ID Card`, `Plakat`, `Pin`)
-- `deadline`: format ISO `YYYY-MM-DD` (kosongkan `""` jika tidak disebutkan di pesan)
+**Pemetaan Enum & Field di Backend Express:**
+- `intent`:
+  - `"pesanan_baru"` -> `PEMESANAN` (`"Pemesanan"`)
+  - `"pertanyaan_produk"` -> `TANYA_PRODUK` (`"Tanya Produk"`)
+  - `"keluhan"` -> `KELUHAN` (`"Keluhan"`)
+  - `"lainnya"` -> `LAINNYA` (`"Lainnya"`)
+- `barang`: salah satu dari 8 produk master (`Kemeja PDH Organisasi`, `Jaket Angkatan`, `Vest`, `Kaos`, `Lanyard`, `ID Card`, `Plakat`, `Pin`) atau `null`.
+- `tugas` -> `extracted.customer`, `barang` -> `extracted.product`, `jumlah` -> `extracted.quantity`, `deadline` -> `extracted.deadline`, `harga` -> `extracted.unitPrice`, `pembayaran` -> `extracted.paymentStatus`, `catatan` -> `extracted.notes`.
+- `field_tidak_yakin` dipetakan ke label kolom Bahasa Indonesia di `uncertainFields`.
 
-**Penanganan Kegagalan:**
-- Jika `AI_STRICT_MODE=true` dan layanan timeout/5xx: Backend mencatat log berstatus `FAILED` di `ai_parse_logs` dan mengembalikan `503 AI_SERVICE_UNAVAILABLE` ke Frontend.
-- Jika `AI_STRICT_MODE=false` (default resilient): Backend otomatis memakai parser cadangan lokal, tetap menyimpan ke `ai_parse_logs`, dan mengirim `serviceMode: "fallback"` + `serviceNotice` agar ditampilkan ke admin.
+**Penanganan Kegagalan (Tanpa Fallback Lokal / Dummy):**
+- Jika `AI_SERVICE_URL` belum dikonfigurasi, `ai-service` tidak terjangkau/timeout, atau `berhasil=false`: Backend **tidak** memakai parser lokal/dummy, melainkan mencatat log berstatus `FAILED` (beserta `modelName` dan `errorMessage`) di tabel `ai_parse_logs` dan mengembalikan `503 AI_SERVICE_UNAVAILABLE` dengan pesan yang jelas ke Frontend.
 
 ---
 

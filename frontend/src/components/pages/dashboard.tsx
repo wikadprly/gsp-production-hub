@@ -32,7 +32,7 @@ export function Dashboard({
       <>
         <PageTitle
           title="Dashboard Produksi"
-          subtitle="Pantau pesanan konveksi, prediksi risiko Data Science, dan antrean prioritas."
+          subtitle="Pantau pesanan konveksi, prediksi risiko, dan antrean prioritas."
         />
         <ErrorBanner
           title="Gagal memuat Dashboard Produksi"
@@ -172,7 +172,7 @@ export function Dashboard({
         <section className="card ds-panel">
           <div className="card-heading">
             <div>
-              <h2>Analisis Risiko &amp; Rekomendasi Data Science</h2>
+              <h2>Analisis Risiko &amp; Rekomendasi</h2>
               <p>
                 Model: <code>{dsInsights.modelVersion}</code> · Rata-rata skor risiko aktif{" "}
                 <b>{dsInsights.averageActiveRiskScore}/100</b>

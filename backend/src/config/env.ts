@@ -23,10 +23,7 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL || "",
   authSecret: process.env.AUTH_SECRET || "gsp-apparel-local-dev-secret-change-in-production",
   aiServiceUrl: (process.env.AI_SERVICE_URL || "").trim().replace(/\/+$/, ""),
-  dsServiceUrl: (process.env.DS_SERVICE_URL || process.env.AI_SERVICE_URL || "")
-    .trim()
-    .replace(/\/+$/, ""),
-  aiStrictMode: process.env.AI_STRICT_MODE === "true",
-  geminiApiKey: (process.env.GEMINI_API_KEY || "").trim(),
-  geminiModel: (process.env.GEMINI_MODEL || "gemini-2.0-flash").trim(),
+  aiServiceTimeoutMs: Math.max(12000, Number(process.env.AI_SERVICE_TIMEOUT_MS || 25000)),
+  dsServiceUrl: (process.env.DS_SERVICE_URL || "").trim().replace(/\/+$/, ""),
+  dsStrictMode: process.env.DS_STRICT_MODE === "true" || process.env.AI_STRICT_MODE === "true",
 };

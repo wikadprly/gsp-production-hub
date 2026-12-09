@@ -40,9 +40,9 @@ Repo sudah dilengkapi Blueprint [`render.yaml`](../render.yaml):
    - `DATABASE_URL=<Neon PostgreSQL connection string>`
    - `AUTH_SECRET=<string acak minimal 32 karakter>`
    - `CORS_ORIGIN=https://<nama-site-anda>.netlify.app`
-   - *(Opsional)* `AI_SERVICE_URL=<URL FastAPI Gen AI>`
+   - `AI_SERVICE_URL=https://<ai-service-render>.onrender.com`
+   - `AI_SERVICE_TIMEOUT_MS=25000`
    - *(Opsional)* `DS_SERVICE_URL=<URL FastAPI Data Science>`
-   - *(Opsional)* `GEMINI_API_KEY=<Gemini API key jika pakai Gemini langsung dari Backend>`
 5. Setelah deploy selesai, verifikasi dengan membuka `https://<backend-render>.onrender.com/api/v1/health`.
 
 ---
