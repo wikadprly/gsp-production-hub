@@ -144,7 +144,7 @@ export function DetailsEditor({
             <div>
               <b>
                 {rows.length} dari {safeTotal} item terisi
-                {showCompletion && rows.length > 0 && ` · ${completedCount} selesai`}
+                {showCompletion && rows.length > 0 && ` ? ${completedCount} selesai`}
               </b>
               <span>{cfg.sectionSubtitle}</span>
             </div>

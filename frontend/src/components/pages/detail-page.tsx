@@ -48,7 +48,7 @@ export function DetailPage({
     return (
       <>
         <button className="back-btn" onClick={() => navigate("orders")}>
-          ← Kembali ke daftar pesanan
+          ? Kembali ke daftar pesanan
         </button>
         <ErrorBanner title="Gagal memuat detail pesanan" message={error} onRetry={onRetry} />
       </>
@@ -64,11 +64,11 @@ export function DetailPage({
   return (
     <>
       <button className="back-btn" onClick={() => navigate("orders")}>
-        ← Kembali ke daftar pesanan
+        ? Kembali ke daftar pesanan
       </button>
       <PageTitle
         title={order.id}
-        subtitle={`${order.taskName} · ${order.product}`}
+        subtitle={`${order.taskName} ? ${order.product}`}
         action={
           <button className="danger-outline" onClick={() => onDelete(order)}>
             <Icon name="trash" />

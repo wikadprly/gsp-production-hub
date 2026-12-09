@@ -71,6 +71,21 @@ export const ordersApi = {
     const { data } = await apiClient.get<OrdersListResponse>("/orders", { params });
     return data;
   },
+  async exportCsv(params: {
+    sort?: string;
+    q?: string;
+    status?: string;
+    deadline?: string;
+  }) {
+    const response = await apiClient.get<Blob>("/orders/export", {
+      params,
+      responseType: "blob",
+    });
+    const disposition = response.headers["content-disposition"] as string | undefined;
+    const match = disposition?.match(/filename="?([^";]+)"?/i);
+    const filename = match?.[1] || `pesanan-gsp-${new Date().toISOString().slice(0, 10)}.csv`;
+    return { blob: response.data as Blob, filename };
+  },
   async getById(id: string) {
     const { data } = await apiClient.get<{ order: Order }>(`/orders/${encodeURIComponent(id)}`);
     return data.order;

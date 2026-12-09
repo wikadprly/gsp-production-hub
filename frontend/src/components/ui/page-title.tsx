@@ -81,7 +81,7 @@ export function SelectStatus({
     >
       {forwardOptions.map((s) => (
         <option key={s} value={s} disabled={s === value}>
-          {s === value ? s : `→ ${s}`}
+          {s === value ? s : `? ${s}`}
         </option>
       ))}
     </select>
