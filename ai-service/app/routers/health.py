@@ -1,18 +1,29 @@
-from typing import Annotated
+"""GET /health — liveness & readiness probe."""
 
-from fastapi import APIRouter, Depends, Request
+from __future__ import annotations
 
-from app.config import Settings, get_settings
+from fastapi import APIRouter
 
-router = APIRouter(tags=["health"])
+from app.config import settings
+from app.services.intent_service import intent_service
+from app.services.parser_service import is_llm_configured
+from app.services.risk_service import risk_service
+
+router = APIRouter(tags=["Health"])
 
 
-@router.get("/health", summary="Status layanan")
-async def health(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> dict:
+@router.get("/health")
+async def health_check() -> dict:
+    """Return service health status and loaded ML models state."""
     return {
         "status": "ok",
-        "gemini_configured": bool(settings.gemini_api_key.strip()),
-        "gemini_model": settings.gemini_model,
-        "prompt_version": settings.prompt_version,
-        "risk_model_loaded": getattr(request.app.state, "risk_model", None) is not None,
+        "service": "gsp-ai-service",
+        "version": "0.1.0",
+        "risk_model_loaded": risk_service.is_model_loaded,
+        "risk_model_version": risk_service.model_version,
+        "intent_model_loaded": intent_service.is_model_loaded,
+        "intent_model_version": intent_service.model_version,
+        "llm_configured": is_llm_configured(),
+        "llm_model": settings.GEMINI_MODEL,
+        "parser_prompt_version": settings.PARSER_PROMPT_VERSION,
     }

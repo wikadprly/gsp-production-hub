@@ -1,0 +1,21 @@
+id_chat,chat,intent,nama_pelanggan,produk,jumlah,satuan,deadline,harga_satuan,status_pembayaran,tanggal_referensi,kategori
+H01,"Kak mau pesan kaos 100 pcs harga 45rb per pcs ya, DP dulu 50%. Atas nama HIMA SIPIL, deadline 20 Maret 2026",pesanan_baru,HIMA SIPIL,Kaos,100,pcs,2026-03-20,45000,DP,2026-03-02,harga_rb+dp
+H02,"Pesan lanyard 200 pcs @Rp8.000, langsung lunas kak. a.n. PANITIA PKKMB, tgl 25/03/2026",pesanan_baru,PANITIA PKKMB,Lanyard,200,pcs,2026-03-25,8000,Lunas,2026-03-02,harga_rp+lunas
+H03,"kak aku pesen pin 300 biji, 3rb/pcs kan? tak bayar full sekalian. jenenge OSIS SMA 1, kanggo tanggal 10 April",pesanan_baru,OSIS SMA 1,Pin,300,buah,2026-04-10,3000,Lunas,2026-03-02,jawa+bayar_full
+H04,"Mau order jaket angkatan 60 pcs, harganya 150k ya kak. Uang muka sudah saya transfer. Atas nama ANGKATAN 2025 FT, deadline 30 April 2026",pesanan_baru,ANGKATAN 2025 FT,Jaket Angkatan,60,pcs,2026-04-30,150000,DP,2026-03-02,harga_k+uang_muka
+H05,"Pesan kemeja PDH 40 pcs atas nama BEM FEB, deadline 15/04/2026. Total 4 juta, saya DP 2 juta dulu.",pesanan_baru,BEM FEB,Kemeja PDH Organisasi,40,pcs,2026-04-15,,DP,2026-03-02,total_bukan_harga_satuan
+H06,"Kak pesan id card 150 pcs a.n. HIMA BIOLOGI, deadline 2026-03-28, pembayaran lunas di awal ya",pesanan_baru,HIMA BIOLOGI,ID Card,150,pcs,2026-03-28,,Lunas,2026-03-02,lunas_tanpa_harga
+H07,"kak mw psn vest 25 pcs, 85rb an kan? dp dlu ya, a.n ukm pecinta alam, bwt tgl 18 maret",pesanan_baru,ukm pecinta alam,Vest,25,pcs,2026-03-18,85000,DP,2026-03-02,slang_wa
+H08,"Pesan plakat 5 unit Rp250.000/unit, atas nama PT MAJU JAYA, deadline 20 April 2026. Pembayaran nanti setelah barang jadi.",pesanan_baru,PT MAJU JAYA,Plakat,5,unit,2026-04-20,250000,,2026-03-02,bayar_belakangan
+H09,"Halo kak mau pesan kaos 50 pcs + lanyard 50 pcs. Kaos 50rb, lanyard 10rb. Atas nama HIMA ELEKTRO, deadline 10/04/2026. DP 50% ya",pesanan_baru,HIMA ELEKTRO,Kaos|Lanyard,50|50,pcs|pcs,2026-04-10,50000|10000,DP,2026-03-02,multi_item_harga
+H10,"Kak, pesan pin 100 pcs untuk OSIS SMPN 2 SEMARANG tgl 17 maret, harga 4.500 per pcs, belum bisa DP kak, bayar pas ambil aja",pesanan_baru,OSIS SMPN 2 SEMARANG,Pin,100,pcs,2026-03-17,4500,,2026-03-02,negasi_dp
+H11,"Pesan kaos 2 lusin a.n. Karang Taruna RW 05 deadline 2026-04-18, sudah saya transfer lunas ya kak",pesanan_baru,Karang Taruna RW 05,Kaos,24,pcs,2026-04-18,,Lunas,2026-03-02,transfer_lunas
+H12,"Kak, harga kaos per pcs berapa ya? Kalau DP bisa berapa persen?",pertanyaan_produk,,,,,,,,2026-03-02,non_pesanan
+H13,Kak sudah saya transfer pelunasan untuk pesanan HIMA MESIN ya,lainnya,HIMA MESIN,,,,,,,2026-03-02,non_pesanan
+H14,"Mau pesan tshirt komunitas 60 pcs @55rb, nama komunitasnya Semarang Runners, akhir April jadi ya kak. Pembayaran langsung lunas via transfer.",pesanan_baru,Semarang Runners,Kaos,60,pcs,2026-04-30,55000,Lunas,2026-03-02,harga_at+lunas
+H15,PESAN ROMPI 40 PCS HARGA RP 90.000 ATAS NAMA KARANG TARUNA SUKAMAJU DEADLINE 12-05-2026 DP DULU,pesanan_baru,KARANG TARUNA SUKAMAJU,Vest,40,pcs,2026-05-12,90000,DP,2026-03-02,huruf_kapital
+H16,"Kak, kemarin pesan kaos harga 40rb. Sekarang mau tambah order lanyard 30 pcs ya, atas nama HIMA FISIKA, deadline 15/03/2026",pesanan_baru,HIMA FISIKA,Lanyard,30,pcs,2026-03-15,,,2026-03-02,harga_pesanan_lampau
+H17,"Order jaket angkatan: S 10, M 25, L 15. Total 50 pcs. Harga satuan 175rb, total 8,75jt. Nama: HIMA KIMIA. Selesai 30 Juni 2026. DP 30%.",pesanan_baru,HIMA KIMIA,Jaket Angkatan,50,pcs,2026-06-30,175000,DP,2026-03-02,harga_dan_total
+H18,"Kak pesan id card 120 pcs untuk panitia seminar nasional, deadline 9 April 2026, budget kami 1,2 juta",pesanan_baru,panitia seminar nasional,ID Card,120,pcs,2026-04-09,,,2026-03-02,budget
+H19,"Mbak, kulo badhe pesen jaket angkatan 80 pcs regi 160 ewu, kangge tanggal 5 Juni 2026. Atas nama Angkatan 2024 Teknik Sipil. Sampun kulo DP.",pesanan_baru,Angkatan 2024 Teknik Sipil,Jaket Angkatan,80,pcs,2026-06-05,160000,DP,2026-03-02,jawa_krama
+H20,"pesan pin seribu pcs atas nama PANITIA WISUDA, deadline 2026-07-01, 2500 per biji, lunas",pesanan_baru,PANITIA WISUDA,Pin,1000,pcs,2026-07-01,2500,Lunas,2026-03-02,harga_tanpa_rp

@@ -5,7 +5,7 @@ import {
   estimateDurationDaysForProduct,
   estimateRemainingDaysByStatus,
   evaluateOrderRisk,
-} from "../lib/ds-service";
+} from "../lib/risk-service";
 import { badRequest, notFound } from "../lib/http-error";
 import {
   LABEL_TO_PAYMENT,
@@ -193,6 +193,7 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
     const now = new Date();
 
     const riskResult = await evaluateOrderRisk({
+      productName: product.name,
       status: OrderStatus.PENGAJUAN,
       quantity: data.quantity,
       remainingQty: data.quantity,
@@ -550,6 +551,7 @@ router.patch(
       }
 
       const riskResult = await evaluateOrderRisk({
+        productName: existing.product.name,
         status: nextStatus,
         quantity: existing.quantity,
         remainingQty: nextRemainingQty,
@@ -700,6 +702,7 @@ router.put(
         nextQuantity !== existing.quantity || nextRemainingQty !== existing.remainingQty;
       const riskResult = shouldReassessRisk
         ? await evaluateOrderRisk({
+            productName: existing.product.name,
             status: existing.status,
             quantity: nextQuantity,
             remainingQty: nextRemainingQty,
@@ -791,6 +794,7 @@ router.post("/:id/risk/reassess", requireAdmin, async (req, res, next) => {
 
     const now = new Date();
     const riskResult = await evaluateOrderRisk({
+      productName: existing.product.name,
       status: existing.status,
       quantity: existing.quantity,
       remainingQty: existing.remainingQty,

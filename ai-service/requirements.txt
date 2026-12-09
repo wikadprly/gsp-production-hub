@@ -1,12 +1,25 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-pydantic>=2.8
-pydantic-settings>=2.4
-google-genai>=1.20
-scikit-learn>=1.5
-pandas>=2.2
-openpyxl>=3.1
-joblib>=1.4
-python-dotenv>=1.0
-pytest>=8.0
-httpx>=0.27
+# Web framework
+fastapi==0.115.*
+uvicorn[standard]==0.32.*
+python-multipart==0.0.*
+
+# Data & ML
+pandas==3.0.*
+scikit-learn==1.9.0
+joblib==1.5.*
+openpyxl==3.*                 # baca Data_Dummy_GSP_Apparel.xlsx (scripts/build_ground_truth.py)
+
+# Generative AI
+google-genai==1.*
+
+# Validation & settings
+pydantic==2.*
+pydantic-settings==2.*
+
+# Testing
+pytest==8.*
+httpx==0.28.*
+anyio==4.*
+
+# Utilities
+python-dotenv==1.*

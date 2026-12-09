@@ -1,165 +1,253 @@
-"""Evaluasi parser Gemini terhadap sampel kunci jawaban.
+"""Benchmark akurasi & latency AI Order Parsing per model / versi prompt.
 
-Memanggil `parser_service.parse_order` (jalur yang sama dengan endpoint /parse-order) untuk setiap
-baris di sampel evaluasi, menyimpan prediksi per baris, lalu menghitung metrik:
+Contoh:
+    # Baseline rule-based (tanpa API key, gratis)
+    python scripts/evaluate_parsing.py --provider rule
 
-- tingkat berhasil: persentase panggilan dengan berhasil=true
-- akurasi intent dan akurasi per field (null yang diprediksi null dihitung benar)
-- exact match: seluruh field satu baris benar
-- halusinasi: field yang tidak disebut di chat tetapi diisi model
-- latency rata-rata dan p95
+    # Dua kandidat model Gemini pada 150 sampel stratified, prompt v2 (few-shot)
+    python scripts/evaluate_parsing.py --provider gemini --model gemini-3.5-flash-lite
+    python scripts/evaluate_parsing.py --provider gemini --model gemini-2.5-flash
 
-Contoh (dari folder ai-service, GEMINI_API_KEY diisi di .env):
-    python scripts/evaluate_parsing.py
-    python scripts/evaluate_parsing.py --model gemini-3.5-flash-lite --prompt-version v1
-    python scripts/evaluate_parsing.py --limit 10          # uji cepat
-    python scripts/evaluate_parsing.py --ulang             # abaikan hasil lama, mulai dari awal
+    # Bandingkan prompt v1 (zero-shot) vs v2 vs v3, dan uji 30 kasus sulit
+    python scripts/evaluate_parsing.py --provider gemini --prompt v1
+    python scripts/evaluate_parsing.py --provider gemini --sample sampel_tantangan_30
 
-Hasil disimpan di data/eval/prediksi_<model>_<prompt>.csv dan bisa dilanjutkan jika terputus
-(misalnya karena kuota habis): baris yang sudah berhasil tidak dipanggil ulang.
+    # Uji khusus ekstraksi harga satuan & status pembayaran (DP/Lunas)
+    python scripts/evaluate_parsing.py --provider gemini --sample sampel_harga_pembayaran_20
+
+    # Uji coba murah dulu
+    python scripts/evaluate_parsing.py --provider gemini --limit 10
+
+Output:
+    data/eval/prediksi_<label>_<sampel>.csv   — prediksi per chat + benar/salah per field
+    data/eval/ringkasan_evaluasi.csv          — satu baris per (label, sampel); di-update tiap run
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import re
+import statistics
 import sys
 import time
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
-BASE = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(BASE))
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from app.config import get_settings  # noqa: E402
-from app.schemas.parse_order import ParseOrderRequest  # noqa: E402
-from app.services import parser_service  # noqa: E402
+from app.config import settings  # noqa: E402
+from app.schemas.parse_order import HasilParsing  # noqa: E402
+from app.services.parser_service import LLMError, parser_service  # noqa: E402
 
-FIELDS = ["tugas", "barang", "jumlah", "deadline", "harga", "pembayaran"]
-SEMUA = ["intent", *FIELDS]
+DATA_DIR = ROOT / "data" / "synthetic"
+EVAL_DIR = ROOT / "data" / "eval"
+SUMMARY_CSV = EVAL_DIR / "ringkasan_evaluasi.csv"
+
+FIELDS = [
+    "intent", "nama_pelanggan", "produk", "jumlah", "satuan", "deadline",
+    "harga_satuan", "status_pembayaran",
+]
+# Field inti untuk exact match (satuan tidak wajib karena sering tidak disebut).
+# Harga & status pembayaran dilaporkan terpisah (acc_*/halusinasi_*) agar exact_match
+# tetap sebanding dengan hasil run prompt v1/v2.
+CORE_FIELDS = ["intent", "nama_pelanggan", "produk", "jumlah", "deadline"]
 
 
-def normal(field: str, value) -> str | None:
-    """Samakan representasi agar perbandingan adil (huruf besar/kecil, spasi, tipe angka)."""
+# ── Normalisasi & metrik (dipakai juga oleh tests/test_evaluasi.py) ───────────
+def norm(value: Any) -> str:
+    """Bandingkan secara longgar: case-insensitive, spasi dirapikan, NaN → ''."""
     if value is None or (isinstance(value, float) and pd.isna(value)) or value is pd.NA:
-        return None
-    if field in ("jumlah", "harga"):
-        return str(int(float(value)))
-    text = " ".join(str(value).split())
-    if not text:
-        return None
-    return text.casefold() if field == "tugas" else text
+        return ""
+    text = str(value).strip()
+    if text.endswith(".0") and text[:-2].isdigit():
+        text = text[:-2]
+    text = re.sub(r"\s+", " ", text).casefold()
+    return "" if text in {"nan", "none", "null", "<na>"} else text
 
 
-def nilai(gt: pd.DataFrame, pred: pd.DataFrame) -> dict:
-    """Hitung metrik dari kunci jawaban dan prediksi (keduanya punya kolom id_chat + SEMUA)."""
-    df = gt.merge(pred, on="id_chat", suffixes=("_gt", "_pred"))
-    ok = df[df["berhasil"]]
-    hasil: dict = {
-        "n_sampel": len(df),
-        "tingkat_berhasil": df["berhasil"].mean() if len(df) else 0.0,
+def _join(values: list[Any]) -> str:
+    return "|".join("" if v is None else str(v) for v in values) if any(
+        v is not None for v in values
+    ) else ""
+
+
+def prediction_to_row(result: HasilParsing | None) -> dict[str, str]:
+    """Ratakan HasilParsing ke kolom yang sama dengan ground truth."""
+    if result is None:
+        return {f: "" for f in FIELDS}
+    items = result.daftar_barang
+    return {
+        "intent": result.intent,
+        "nama_pelanggan": result.nama_pelanggan or "",
+        "produk": _join([i.produk for i in items]),
+        "jumlah": _join([i.jumlah for i in items]),
+        "satuan": _join([i.satuan for i in items]),
+        "deadline": result.deadline or "",
+        "harga_satuan": _join([i.harga_satuan for i in items]),
+        "status_pembayaran": result.status_pembayaran or "",
     }
-    benar_semua = pd.Series(True, index=ok.index)
-    halu, kosong = 0, 0
-    for f in SEMUA:
-        e = ok[f"{f}_gt"].map(lambda v, f=f: normal(f, v))
-        p = ok[f"{f}_pred"].map(lambda v, f=f: normal(f, v))
-        cocok = (e == p) | (e.isna() & p.isna())
-        hasil[f"akurasi_{f}"] = cocok.mean() if len(ok) else 0.0
-        benar_semua &= cocok
-        halu += int((e.isna() & p.notna()).sum())
-        kosong += int(e.isna().sum())
-    hasil["exact_match"] = benar_semua.mean() if len(ok) else 0.0
-    hasil["tingkat_halusinasi"] = halu / kosong if kosong else 0.0
-    hasil["latency_rata_ms"] = float(ok["latency_ms"].mean()) if len(ok) else 0.0
-    hasil["latency_p95_ms"] = float(ok["latency_ms"].quantile(0.95)) if len(ok) else 0.0
-    return hasil
 
 
-def baris_markdown(model: str, prompt: str, m: dict) -> str:
-    pct = lambda x: f"{x * 100:.1f}%"  # noqa: E731
-    per_field = " / ".join(pct(m[f"akurasi_{f}"]) for f in ["tugas", "barang", "jumlah", "deadline"])
-    return (
-        f"| {model} | {prompt} | {pct(m['tingkat_berhasil'])} | {pct(m['akurasi_intent'])} | "
-        f"{per_field} | {pct(m['exact_match'])} | {pct(m['tingkat_halusinasi'])} | "
-        f"{m['latency_rata_ms']:.0f} ms |"
+def score_row(gt: dict[str, Any], pred: dict[str, Any]) -> dict[str, bool]:
+    return {f: norm(gt.get(f)) == norm(pred.get(f)) for f in FIELDS}
+
+
+def compute_metrics(df: pd.DataFrame, latencies_ms: list[float]) -> dict[str, Any]:
+    """df berisi kolom gt_<f>, pred_<f>, ok_<f>, error."""
+    n = len(df)
+    out: dict[str, Any] = {"n": n}
+    for f in FIELDS:
+        gt_empty = df[f"gt_{f}"].map(norm).eq("")
+        pred_empty = df[f"pred_{f}"].map(norm).eq("")
+        out[f"acc_{f}"] = round(df[f"ok_{f}"].mean(), 4) if n else 0.0
+        # Halusinasi: field tidak ada di chat tetapi diisi parser
+        out[f"halusinasi_{f}"] = int((gt_empty & ~pred_empty).sum())
+    out["exact_match"] = (
+        round(df[[f"ok_{f}" for f in CORE_FIELDS]].all(axis=1).mean(), 4) if n else 0.0
     )
+    out["error_rate"] = round(df["error"].ne("").mean(), 4) if n else 0.0
+    if latencies_ms:
+        lat = sorted(latencies_ms)
+        out["latency_mean_ms"] = round(statistics.fmean(lat), 1)
+        out["latency_p50_ms"] = round(lat[len(lat) // 2], 1)
+        out["latency_p95_ms"] = round(lat[min(len(lat) - 1, int(len(lat) * 0.95))], 1)
+    return out
 
 
-async def jalankan(args: argparse.Namespace) -> None:
-    settings = get_settings().model_copy(
-        update={k: v for k, v in {"gemini_model": args.model, "prompt_version": args.prompt_version}.items() if v}
-    )
-    if not settings.gemini_api_key.strip():
-        sys.exit("GEMINI_API_KEY belum diisi di ai-service/.env")
+# ── Runner ────────────────────────────────────────────────────────────────────
+async def _predict(
+    chat: str, ref: date, args: argparse.Namespace
+) -> tuple[HasilParsing | None, float, str]:
+    start = time.perf_counter()
+    try:
+        if args.provider == "rule":
+            result = parser_service.parse_rule_based(chat, ref=ref)
+        elif args.pipeline:
+            result = await parser_service.parse(chat, ref=ref)
+        else:
+            result = await parser_service.parse_llm(
+                chat, model=args.model, prompt_version=args.prompt, ref=ref
+            )
+        return result, (time.perf_counter() - start) * 1000, ""
+    except LLMError as exc:
+        return None, (time.perf_counter() - start) * 1000, str(exc)[:300]
 
-    gt = pd.read_csv(args.sampel, dtype={"jumlah": "Int64"})
+
+async def run(args: argparse.Namespace) -> tuple[pd.DataFrame, dict[str, Any]]:
+    gt = pd.read_csv(DATA_DIR / f"{args.sample}.csv", dtype=str, keep_default_na=False)
+    for f in FIELDS:  # ground truth lama tanpa kolom baru → anggap null
+        if f not in gt.columns:
+            gt[f] = ""
     if args.limit:
         gt = gt.head(args.limit)
 
-    out_dir = BASE / "data" / "eval"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    nama_model = settings.gemini_model.replace("/", "_")
-    out_file = out_dir / f"prediksi_{nama_model}_{settings.prompt_version}.csv"
+    sem = asyncio.Semaphore(max(1, args.concurrency))
 
-    lama = pd.read_csv(out_file) if out_file.exists() and not args.ulang else pd.DataFrame()
-    selesai = set(lama.loc[lama["berhasil"], "id_chat"]) if len(lama) else set()
-    sisa = gt[~gt["id_chat"].isin(selesai)]
-    print(f"Model {settings.gemini_model}, prompt {settings.prompt_version}: "
-          f"{len(selesai)} sudah ada, {len(sisa)} akan dipanggil.")
+    async def one(row: dict[str, Any]) -> tuple[dict[str, Any], float]:
+        async with sem:
+            ref = date.fromisoformat(row["tanggal_referensi"]) if row.get("tanggal_referensi") else date.today()
+            result, ms, err = await _predict(row["chat"], ref, args)
+            if args.delay:
+                await asyncio.sleep(args.delay)
+        pred = prediction_to_row(result)
+        ok = score_row(row, pred)
+        rec: dict[str, Any] = {"id_chat": row["id_chat"], "chat": row["chat"]}
+        if "kategori" in row:
+            rec["kategori"] = row["kategori"]
+        for f in FIELDS:
+            rec[f"gt_{f}"] = row.get(f, "")
+            rec[f"pred_{f}"] = pred[f]
+            rec[f"ok_{f}"] = ok[f]
+        rec["confidence"] = result.confidence if result else None
+        rec["sumber"] = result.sumber if result else ""
+        rec["latency_ms"] = round(ms, 1)
+        rec["error"] = err
+        return rec, ms
 
-    baru = []
-    for i, row in enumerate(sisa.itertuples(index=False), 1):
-        req = ParseOrderRequest(
-            teks=row.chat, sumber="whatsapp", tanggal_pesan=date.fromisoformat(row.tanggal_pesan)
-        )
-        for percobaan in range(args.retry + 1):
-            res = await parser_service.parse_order(req, settings)
-            if res.berhasil or "Kuota" not in (res.pesan_error or "") or percobaan == args.retry:
-                break
-            tunggu = 30 * (percobaan + 1)
-            print(f"  kuota/rate limit, tunggu {tunggu} detik...")
-            await asyncio.sleep(tunggu)
+    results = []
+    total = len(gt)
+    for i, coro in enumerate(asyncio.as_completed([one(r) for r in gt.to_dict("records")]), 1):
+        results.append(await coro)
+        if i % 25 == 0 or i == total:
+            print(f"  {i}/{total}", flush=True)
 
-        data = res.data.model_dump(mode="json") if res.data else {}
-        baru.append({
-            "id_chat": row.id_chat,
-            "berhasil": res.berhasil,
-            "latency_ms": res.latency_ms,
-            "pesan_error": res.pesan_error,
-            **{f: data.get(f) for f in SEMUA},
-            "field_tidak_yakin": ";".join(data.get("field_tidak_yakin", [])),
-        })
-        status = "ok" if res.berhasil else f"GAGAL: {res.pesan_error}"
-        print(f"[{i}/{len(sisa)}] id_chat={row.id_chat} {res.latency_ms} ms {status}")
-        if args.jeda:
-            time.sleep(args.jeda)
-
-    pred = pd.concat([lama[lama["id_chat"].isin(selesai)] if len(lama) else lama, pd.DataFrame(baru)])
-    pred = pred.sort_values("id_chat").reset_index(drop=True)
-    pred.to_csv(out_file, index=False, encoding="utf-8")
-
-    m = nilai(gt, pred)
-    print(f"\nPrediksi disimpan di {out_file}\n")
-    for k, v in m.items():
-        print(f"  {k:<22} {v:.3f}" if isinstance(v, float) else f"  {k:<22} {v}")
-    print("\nBaris tabel README:")
-    print(baris_markdown(settings.gemini_model, settings.prompt_version, m))
+    df = pd.DataFrame([r for r, _ in results]).sort_values("id_chat", key=_id_sort_key)
+    metrics = compute_metrics(df, [ms for _, ms in results])
+    return df.reset_index(drop=True), metrics
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sampel", type=Path, default=BASE / "data" / "synthetic" / "sampel_evaluasi_150.csv")
-    ap.add_argument("--model", help="Override GEMINI_MODEL")
-    ap.add_argument("--prompt-version", help="Override PROMPT_VERSION")
-    ap.add_argument("--limit", type=int, help="Hanya N baris pertama (uji cepat)")
-    ap.add_argument("--jeda", type=float, default=4.0,
-                    help="Jeda antar panggilan (detik). Default 4 detik agar aman untuk kuota gratis.")
-    ap.add_argument("--retry", type=int, default=3, help="Percobaan ulang saat kena rate limit")
-    ap.add_argument("--ulang", action="store_true", help="Abaikan prediksi lama")
-    asyncio.run(jalankan(ap.parse_args()))
+def _id_sort_key(s: pd.Series) -> pd.Series:
+    return s.map(lambda v: (0, int(v)) if str(v).isdigit() else (1, str(v)))
+
+
+def _label(args: argparse.Namespace) -> str:
+    if args.provider == "rule":
+        return "rule-based"
+    model = args.model or settings.GEMINI_MODEL
+    prompt = args.prompt or settings.PARSER_PROMPT_VERSION
+    suffix = "_pipeline" if args.pipeline else ""
+    return f"{model}_{prompt}{suffix}"
+
+
+def _update_summary(label: str, sample: str, metrics: dict[str, Any]) -> pd.DataFrame:
+    row = {"label": label, "sampel": sample, "tanggal_run": date.today().isoformat(), **metrics}
+    if SUMMARY_CSV.exists():
+        summary = pd.read_csv(SUMMARY_CSV)
+        summary = summary[~((summary["label"] == label) & (summary["sampel"] == sample))]
+        summary = pd.concat([summary, pd.DataFrame([row])], ignore_index=True)
+    else:
+        summary = pd.DataFrame([row])
+    summary.to_csv(SUMMARY_CSV, index=False)
+    return summary
+
+
+def _print_table(summary: pd.DataFrame) -> None:
+    cols = ["label", "sampel", "n", "exact_match", "acc_intent", "acc_nama_pelanggan",
+            "acc_produk", "acc_jumlah", "acc_deadline", "acc_harga_satuan",
+            "acc_status_pembayaran", "error_rate", "latency_p50_ms"]
+    cols = [c for c in cols if c in summary.columns]
+    print("\n| " + " | ".join(cols) + " |")
+    print("|" + "---|" * len(cols))
+    for r in summary[cols].to_dict("records"):
+        print("| " + " | ".join("" if pd.isna(v) else str(v) for v in r.values()) + " |")
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--provider", choices=["gemini", "rule"], default="gemini")
+    p.add_argument("--model", help="Override nama model (default dari .env)")
+    p.add_argument("--prompt", help="Versi prompt, mis. v1 / v2 (default dari .env)")
+    p.add_argument("--sample", default="sampel_evaluasi_150",
+                   help="Nama file CSV di data/synthetic tanpa .csv")
+    p.add_argument("--limit", type=int, default=0, help="Batasi jumlah baris (uji coba)")
+    p.add_argument("--concurrency", type=int, default=1, help="Panggilan paralel (hati-hati rate limit)")
+    p.add_argument("--delay", type=float, default=0.0, help="Jeda (detik) setelah tiap panggilan")
+    p.add_argument("--pipeline", action="store_true",
+                   help="Evaluasi pipeline penuh (pre-filter + fallback), bukan LLM saja")
+    return p.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    label = _label(args)
+    print(f"Evaluasi '{label}' pada {args.sample} ...")
+    df, metrics = asyncio.run(run(args))
+
+    EVAL_DIR.mkdir(parents=True, exist_ok=True)
+    out = EVAL_DIR / f"prediksi_{label}_{args.sample}.csv"
+    df.to_csv(out, index=False, encoding="utf-8")
+    print(f"✓ Prediksi disimpan ke {out.relative_to(ROOT)}")
+
+    for k, v in metrics.items():
+        print(f"  {k:<26} {v}")
+    if not args.limit:
+        _print_table(_update_summary(label, args.sample, metrics))
 
 
 if __name__ == "__main__":

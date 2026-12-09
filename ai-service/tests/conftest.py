@@ -1,23 +1,20 @@
+"""Shared test fixtures."""
+
+from __future__ import annotations
+
 import pytest
-from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
-from app.config import Settings, get_settings
 from app.main import app
-
-
-def make_settings(**overrides) -> Settings:
-    base = dict(gemini_api_key="", gemini_model="gemini-test", prompt_version="v1")
-    base.update(overrides)
-    return Settings(_env_file=None, **base)
+from app.services.intent_service import intent_service
+from app.services.risk_service import risk_service
 
 
 @pytest.fixture
-def client_factory():
-    """Buat TestClient dengan Settings tertentu (tanpa membaca .env lokal)."""
-
-    def _factory(**overrides) -> TestClient:
-        app.dependency_overrides[get_settings] = lambda: make_settings(**overrides)
-        return TestClient(app)
-
-    yield _factory
-    app.dependency_overrides.clear()
+async def client():
+    """Async test client for FastAPI (ensures startup models are loaded)."""
+    risk_service.load_model()
+    intent_service.load_model()
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac

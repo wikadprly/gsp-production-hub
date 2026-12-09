@@ -359,7 +359,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return order;
       } catch (err) {
         notify(
-          extractApiError(err, "Gagal menghubungi layanan prediksi risiko Data Science."),
+          extractApiError(err, "Gagal menghubungi model prediksi risiko di ai-service."),
           "error",
         );
         return null;

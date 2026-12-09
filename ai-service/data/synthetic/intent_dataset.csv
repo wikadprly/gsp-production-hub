@@ -1,0 +1,459 @@
+text,intent,source
+"Selamat pagi, Kak. saya ingin buat plakat custom, jumlahnya tujuh buah. Pesanannya untuk HIMA INFORMATIKA LENTERA. Kami butuh paling lambat 12 Februari 2026. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. saya mau bikin 150 pcs tali lanyard. Deadline-nya 20 November 2026 ya, Kak. Tolong dicatat atas nama HIMA AKUNTANSI NIRMALA. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Kak, mau order lima puluh buah kemeja PDH. Nama pemesannya PANITIA MAKRAB BUMANTARA. Kami butuh paling lambat 16-01-2026. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Kak, mau order untuk kebutuhan 12 buah. Pesanannya untuk BEM LENTERA. Deadline-nya 26-10-2026 ya, Kak. Desainnya sy kirim menyusul ya.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. saya ingin buat kemeja PDH, jumlahnya 30 unit. Tolong dicatat atas nama HIMA AKUNTANSI RIMBA. Paling lambat tanggal 4 September 2026 sudah selesai ya. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. boleh dibantu pesan kemeja PDH organisasi sejumlah 48 pcs. Pesanannya untuk DPM SWARA. Target selesainya tanggal 11 Maret 2026. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. saya ingin buat pin, jumlahnya 400 buah. Deadline-nya 2026-07-13 ya, Kak. Atas nama OSIS SMK RIMBA. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Selamat siang, Kak. saya mau pesan PDH organisasi sebanyak 200 buah. Pesanannya untuk PRAMUKA SMA BASKARA. Deadline-nya 15/07/2026 ya, Kak. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+sy mau pesan rompi vest sebanyak 180 unit.,pesanan_baru,jsonl_parsing
+"Selamat siang, Kak. boleh dibantu pesan kaos custom sejumlah 60 pcs. Kalau bisa selesai tanggal 2026-04-02 ya. Pesanannya untuk HIMA MANAJEMEN LENTERA.",pesanan_baru,jsonl_parsing
+"Permisi Kak, saya ingin buat lanyard, jumlahnya 200 buah. Tolong dicatat atas nama PANITIA MAKRAB PRANALA. Kalau bisa selesai tanggal 15-11-2026 ya. Nanti saya kirim logonya.",pesanan_baru,jsonl_parsing
+"Halo, mau order plakat custom. Paling lambat tanggal 14/08/2026 sudah selesai ya. Atas nama UKM TEATER WIYATA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Halo, boleh dibantu pesan plakat sejumlah 10 pcs. Deadline-nya 22/09/2026 ya, Kak. Atas nama HIMA INFORMATIKA BUMANTARA. Desainnya saya kirim menyusul ya.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. saya mau pesan kartu ID. Nama pemesannya UKM FOTOGRAFI NIRMALA. Target selesainya tanggal 2026-06-03. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Permisi Kak, saya mau pesan kemeja PDH organisasi sebanyak 200 buah. Tolong dicatat atas nama UKM MUSIK BUMANTARA. Kalau bisa selesai tanggal 26/03/2026 ya.",pesanan_baru,jsonl_parsing
+"Kak, saya mau bikin 50 pcs kaos custom. Kami butuh paling lambat 2026-02-04. Tolong dicatat atas nama UKM FOTOGRAFI RIMBA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Halo Kak, saya mau pesan kaus sebanyak 60 pcs. Deadline-nya 15 Juni 2026 ya, Kak. Nama pemesannya PANITIA SEMINAR NARAYA.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. mau order 36 pcs kemeja PDH. Target selesainya tanggal 2 Oktober 2026. Nama pemesannya HIMA TEKNIK SEMBADA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"mau order untuk kebutuhan dua ratus unit. Kalau bisa selesai tanggal 15-04-2026 ya. Pesanannya untuk HIMA INFORMATIKA WIRATAMA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Selamat siang, Kak. mau pesan kaos untuk acara, kebutuhannya tujuh puluh dua buah. Deadline-nya 08/06/2026 ya, Kak. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Halo Kak, mau order kaos. Paling lambat tanggal 18-07-2026 sudah selesai ya. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Permisi Kak, boleh dibantu pesan kemeja PDH organisasi sejumlah 48 unit. Pesanannya untuk UKM MUSIK CAKRAWALA. Kami butuh paling lambat 2026-07-19. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Permisi Kak, mau order kemeja PDH organisasi. Pesanannya untuk ALUMNI SMA KIRANA. Nanti sy kirim logonya.",pesanan_baru,jsonl_parsing
+"Halo, boleh dibantu pesan jaket angkatan sejumlah 36 buah. Kami butuh paling lambat 13/02/2026. Nama pemesannya UKM OLAHRAGA NARAYA. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Kak, mau order 18 pcs vest. Deadline-nya 22-03-2026 ya, Kak. Tolong dicatat atas nama HIMA MANAJEMEN ARUNIKA. Desainnya saya kirim menyusul ya.",pesanan_baru,jsonl_parsing
+"Halo Kak, saya ingin buat ID card, jumlahnya empat ratus pcs. Pesanannya untuk PANITIA MAKRAB SENANDIKA. Kalau bisa selesai tanggal 22/04/2026 ya. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"saya mau bikin 30 unit jaket angkatan. Deadline-nya 15 Oktober 2026 ya, Kak. Atas nama PANITIA SEMINAR PRADIPTA. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"mau pesan jaket untuk angkatan untuk acara, kebutuhannya 100 buah. Tolong dicatat atas nama OSIS SMA TUNAS. Boleh dibantu ya, Kak?",pesanan_baru,jsonl_parsing
+"Halo Kak, mau pesan jaket untuk angkatan untuk acara, kebutuhannya 48 buah. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. saya mau bikin 120 buah pin untuk acara. Deadline-nya 26-12-2026 ya, Kak. Pesanannya untuk OSIS SMA AKSARA. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"saya ingin buat pin custom, jumlahnya 100 buah. Nanti saya kirim logonya.",pesanan_baru,jsonl_parsing
+saya mau bikin 96 unit jaket angkatan. Pesanannya untuk UKM OLAHRAGA BASKARA. Detail desainnya menyusul.,pesanan_baru,jsonl_parsing
+"Permisi Kak, saya ingin pesan sejumlah 48 pcs. Kami butuh paling lambat 02-01-2026. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Permisi Kak, saya mau buat pesanan sebanyak 30 buah. Kalau bisa selesai tanggal 27-02-2026 ya. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. mau order 50 buah rompi (vest). Atas nama UKM MUSIK KIRANA. Deadline-nya 06/06/2026 ya, Kak. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Permisi Kak, saya mau pesan kemeja PDH sebanyak 48 buah. Target selesainya tanggal 15/12/2026. Saya dari PANITIA PENSI SMA PUSPA. Boleh dibantu ya, Kak?",pesanan_baru,jsonl_parsing
+"Halo Kak, saya ingin buat kaos custom, jumlahnya seratus dua puluh unit. Deadline-nya 2026-03-12 ya, Kak. Pesanannya untuk BEM WIRATAMA. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+saya mau bikin tiga puluh pcs rompi (vest). Kami butuh paling lambat 2026-07-23. Desainnya saya kirim menyusul ya.,pesanan_baru,jsonl_parsing
+"Halo Kak, boleh dibantu buat pesanan. Kalau bisa selesai tanggal 09/11/2026 ya. Pesanannya untuk HIMA MANAJEMEN PUSPA. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Kak, boleh dibantu pesan jaket angkatan sejumlah delapan belas buah. Paling lambat tanggal 2026-07-07 sudah selesai ya. Nama pemesannya DPM BASKARA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Permisi Kak, boleh dibantu pesan pin sejumlah 150 buah. Deadline-nya 18-09-2026 ya, Kak. Tolong dicatat atas nama UKM OLAHRAGA LENTERA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. saya mau buat pesanan sebanyak tiga pcs. Pesanannya untuk PANITIA SEMINAR BASKARA. Paling lambat tanggal 20-08-2026 sudah selesai ya. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"mau order untuk kebutuhan 48 unit. Nama pemesannya HIMA AKUNTANSI KIRANA. Deadline-nya 21/07/2026 ya, Kak. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Halo, boleh dibantu buat pesanan seratus buah. Saya dari UKM FOTOGRAFI BASKARA. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Halo, mau order untuk kebutuhan sembilan unit. Kalau bisa selesai tanggal 15 Juni 2026 ya. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Halo Kak, saya mau pesan plakat untuk acara sebanyak 4 unit. Paling lambat tanggal 06/04/2026 sudah selesai ya.",pesanan_baru,jsonl_parsing
+"Halo, saya mau bikin 4 unit plakat untuk acara. Kalau bisa selesai tanggal 2026-03-08 ya. Nama pemesannya BEM AKSARA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+mau order 400 pcs tali lanyard. Atas nama OSIS SMK SWARA. Target selesainya tanggal 02-03-2026. Nanti saya kirim logonya.,pesanan_baru,jsonl_parsing
+"Halo, saya mau bikin seratus unit id card. Nama pemesannya UKM TEATER SEMBADA. Kami butuh paling lambat 05/08/2026. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. boleh dibantu buat pesanan 3 buah. Kalau bisa selesai tanggal 17/02/2026 ya. Atas nama DPM PRADIPTA. Nanti saya kirim logonya.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. mau order seratus delapan puluh buah kemeja PDH. Tolong dicatat atas nama UKM FOTOGRAFI CAKRAWALA. Kalau bisa selesai tanggal 2026-07-20 ya. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Kak, mau pesan rompi vest untuk acara, kebutuhannya 36 unit. Saya dari OSIS SMK SEMBADA. Deadline-nya 11-02-2026 ya, Kak.",pesanan_baru,jsonl_parsing
+"boleh dibantu pesan PDH organisasi sejumlah seratus empat puluh empat pcs. Saya dari DPM TUNAS. Paling lambat tanggal 2026-08-03 sudah selesai ya. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. boleh dibantu buat pesanan 6 unit. Kalau bisa selesai tanggal 14-02-2026 ya. Tolong dicatat atas nama PT GANTARA. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. saya ingin buat jaket angkatan, jumlahnya 18 pcs. Paling lambat tanggal 14-09-2026 sudah selesai ya. Tolong dicatat atas nama PANITIA SEMINAR SWARA. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. saya mau pesan kemeja PDH sebanyak 96 pcs. Paling lambat tanggal 02/10/2026 sudah selesai ya. Atas nama HIMA INFORMATIKA WIYATA. Boleh dibantu ya, Kak?",pesanan_baru,jsonl_parsing
+"Halo, boleh dibantu buat pesanan 30 pcs. Pesanannya untuk UKM MUSIK GANTARA. Paling lambat tanggal 15/09/2026 sudah selesai ya. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"saya ingin pesan sejumlah 100 pcs. Pesanannya untuk PANITIA MAKRAB MADANI. Paling lambat tanggal 16 April 2026 sudah selesai ya. Boleh dibantu ya, Kak?",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. saya ingin buat kemeja PDH. Deadline-nya 2026-06-01 ya, Kak. Nanti saya kirim logonya.",pesanan_baru,jsonl_parsing
+"mau order 200 unit kemeja PDH. Atas nama UKM OLAHRAGA BUMANTARA. Deadline-nya 2026-04-23 ya, Kak. Desainnya sy kirim menyusul ya.",pesanan_baru,jsonl_parsing
+saya mau bikin 80 pcs jaket angkatan kami. Saya dari UKM FOTOGRAFI SENANDIKA. Target selesainya tanggal 15/09/2026. Detail desainnya menyusul.,pesanan_baru,jsonl_parsing
+"Selamat siang, Kak. mau order tujuh puluh lima buah tali lanyard. Tolong dicatat atas nama HIMA MANAJEMEN NAWASENA. Kami butuh paling lambat 05-08-2026. Desainnya saya kirim menyusul ya.",pesanan_baru,jsonl_parsing
+"Halo, mau order 2 pcs plakat untuk acara. Paling lambat tanggal 10/09/2026 sudah selesai ya. Pesanannya untuk OSIS SMK NARAYA. Desainnya saya kirim menyusul ya.",pesanan_baru,jsonl_parsing
+"saya ingin buat plakat untuk acara, jumlahnya sebelas unit. Nama pemesannya HIMA MANAJEMEN KIRANA. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"saya ingin buat jaket untuk angkatan, jumlahnya 80 buah. Target selesainya tanggal 2026-11-20. Nama pemesannya CV LENTERA. Terima kasih, Kak.",pesanan_baru,jsonl_parsing
+"Permisi Kak, boleh dibantu pesan lanyard sejumlah seratus buah. Kami butuh paling lambat 07-09-2026. Atas nama PANITIA GATHERING PT LENTERA. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. mau order kaos custom. Atas nama PANITIA MAKRAB SENANDIKA. Deadline-nya 22/02/2026 ya, Kak. Nanti saya kirim logonya.",pesanan_baru,jsonl_parsing
+"Halo, mau order untuk kebutuhan 60 pcs. Nama pemesannya HIMA MANAJEMEN BUMANTARA. Desainnya saya kirim menyusul ya.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. boleh dibantu pesan jaket angkatan kami. Paling lambat tanggal 12/10/2026 sudah selesai ya. Pesanannya untuk PT GANTARA. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. saya mau pesan jaket angkatan sebanyak seratus unit. Kami butuh paling lambat 25 Juli 2026. Atas nama PANITIA MAKRAB RIMBA. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Halo, mau pesan pin untuk acara untuk acara, kebutuhannya lima puluh unit. Nanti saya kirim logonya.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. saya mau bikin 180 pcs kemeja PDH organisasi. Kalau bisa selesai tanggal 2026-12-06 ya. Atas nama UKM TEATER PRADIPTA. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Selamat sore, Kak. boleh dibantu pesan kaos sejumlah lima puluh buah. Target selesainya tanggal 30-08-2026. Nama pemesannya UKM MUSIK WIYATA. Desainnya sy kirim menyusul ya.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. mau order 30 pcs lanyard custom. Tolong dicatat atas nama PANITIA MAKRAB PRADIPTA. Boleh dibantu ya, Kak?",pesanan_baru,jsonl_parsing
+"Kak, boleh dibantu pesan kemeja PDH sejumlah 30 unit. Atas nama DPM AKSARA. Deadline-nya 26-12-2026 ya, Kak. Terima kasih sebelumnya.",pesanan_baru,jsonl_parsing
+"Selamat siang, Kak. mau order untuk kebutuhan 50 buah. Atas nama ALUMNI SMA GANTARA. Target selesainya tanggal 2026-04-06. Detail desainnya menyusul.",pesanan_baru,jsonl_parsing
+"Kak, saya ingin buat kaos. Nama pemesannya BEM PRANALA. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Selamat pagi, Kak. mau pesan kemeja PDH organisasi untuk acara, kebutuhannya 48 buah. Target selesainya tanggal 10-04-2026. Pesanannya untuk UKM FOTOGRAFI PRANALA. Nanti saya kirim logonya.",pesanan_baru,jsonl_parsing
+"Halo Kak, mau order kemeja PDH. Kalau bisa selesai tanggal 29/04/2026 ya. Mohon dibantu ya.",pesanan_baru,jsonl_parsing
+"Halo, mau order 150 pcs pin custom. Kalau bisa selesai tanggal 2026-01-03 ya.",pesanan_baru,jsonl_parsing
+"Halo kak fix order 50 PDH organisasi ya, deadline tanggal 20",pesanan_baru,synthetic_informal
+Permisi min saya mau bikin rompi jumlah 24 buah untuk acara kampus,pesanan_baru,synthetic_informal
+"Halo kak tolong catat pesanan kaos 24 unit atas nama panitia, target tanggal 20",pesanan_baru,synthetic_informal
+"Halo kak jadi pesen plakat 50 pcs, desain nyusul sore ini",pesanan_baru,synthetic_informal
+"Pagi min tolong catat pesanan pin 75 unit atas nama panitia, target minggu depan",pesanan_baru,synthetic_informal
+Min saya mau bikin lanyard jumlah 75 buah untuk acara kampus,pesanan_baru,synthetic_informal
+"Kak jadi pesen kaus oblong 24 pcs, desain nyusul sore ini",pesanan_baru,synthetic_informal
+"Kak fix order 75 lanyard ya, deadline minggu depan",pesanan_baru,synthetic_informal
+Permisi min mau repeat order ID card sebanyak 24 pcs untuk bulan depan,pesanan_baru,synthetic_informal
+"Kak bisa buatin vest 50 pcs nggak, butuh minggu depan",pesanan_baru,synthetic_informal
+Pagi min mau pesan PDH organisasi 24 pcs buat tanggal 20,pesanan_baru,synthetic_informal
+"Min fix order 200 PDH organisasi ya, deadline akhir bulan",pesanan_baru,synthetic_informal
+Kak saya mau bikin lanyard jumlah 50 buah untuk acara kampus,pesanan_baru,synthetic_informal
+"Siang kak fix order 50 plakat ya, deadline tanggal 20",pesanan_baru,synthetic_informal
+Min mau repeat order PDH organisasi sebanyak 50 pcs untuk akhir bulan,pesanan_baru,synthetic_informal
+Pagi min mau pesan kaos 100 pcs buat 10 hari lagi,pesanan_baru,synthetic_informal
+"Permisi min bisa buatin kemeja PDH 100 pcs nggak, butuh tanggal 20",pesanan_baru,synthetic_informal
+Min mau repeat order rompi sebanyak 200 pcs untuk tanggal 20,pesanan_baru,synthetic_informal
+"Siang kak bisa buatin kemeja PDH 75 pcs nggak, butuh bulan depan",pesanan_baru,synthetic_informal
+"Min tolong catat pesanan lanyard 50 unit atas nama panitia, target tanggal 20",pesanan_baru,synthetic_informal
+"kami fix ambil 12 pcs kaus oblong, minta dibikinkan invoice DP ya",pesanan_baru,synthetic_informal
+Siang kak saya mau bikin rompi jumlah 150 buah untuk acara kampus,pesanan_baru,synthetic_informal
+"Min fix order 200 ID card ya, deadline bulan depan",pesanan_baru,synthetic_informal
+"Halo kak bisa buatin rompi 24 pcs nggak, butuh bulan depan",pesanan_baru,synthetic_informal
+"Kak bisa buatin kaus oblong 75 pcs nggak, butuh 10 hari lagi",pesanan_baru,synthetic_informal
+saya mau bikin kaos jumlah 75 buah untuk acara kampus,pesanan_baru,synthetic_informal
+Permisi min saya mau bikin rompi jumlah 75 buah untuk acara kampus,pesanan_baru,synthetic_informal
+"Pagi min izin order jaket angkatan custom 100 buah, dipakai tanggal 20",pesanan_baru,synthetic_informal
+"Halo kak kami fix ambil 100 pcs vest, minta dibikinkan invoice DP ya",pesanan_baru,synthetic_informal
+Permisi min mau pesan lanyard 75 pcs buat tanggal 20,pesanan_baru,synthetic_informal
+Pagi min mau pesan vest 24 pcs buat minggu depan,pesanan_baru,synthetic_informal
+Permisi min mau repeat order plakat sebanyak 30 pcs untuk tanggal 20,pesanan_baru,synthetic_informal
+Siang kak mau repeat order PDH organisasi sebanyak 150 pcs untuk tanggal 20,pesanan_baru,synthetic_informal
+"Pagi min kami fix ambil 150 pcs PDH organisasi, minta dibikinkan invoice DP ya",pesanan_baru,synthetic_informal
+mau repeat order kaus oblong sebanyak 50 pcs untuk tanggal 20,pesanan_baru,synthetic_informal
+"Kak fix order 50 kaos ya, deadline bulan depan",pesanan_baru,synthetic_informal
+"Halo kak jadi pesen kaus oblong 12 pcs, desain nyusul sore ini",pesanan_baru,synthetic_informal
+"Halo kak fix order 24 lanyard ya, deadline bulan depan",pesanan_baru,synthetic_informal
+"Malam kak jadi pesen rompi 200 pcs, desain nyusul sore ini",pesanan_baru,synthetic_informal
+"Siang kak kami fix ambil 200 pcs vest, minta dibikinkan invoice DP ya",pesanan_baru,synthetic_informal
+Min mau repeat order kemeja PDH sebanyak 24 pcs untuk minggu depan,pesanan_baru,synthetic_informal
+"Kak tolong catat pesanan ID card 150 unit atas nama panitia, target 10 hari lagi",pesanan_baru,synthetic_informal
+Permisi min mau pesan kaos 150 pcs buat akhir bulan,pesanan_baru,synthetic_informal
+"Pagi min fix order 50 kemeja PDH ya, deadline bulan depan",pesanan_baru,synthetic_informal
+Siang kak mau repeat order ID card sebanyak 30 pcs untuk akhir bulan,pesanan_baru,synthetic_informal
+Pagi min mau repeat order kaus oblong sebanyak 200 pcs untuk bulan depan,pesanan_baru,synthetic_informal
+"Halo kak fix order 12 rompi ya, deadline minggu depan",pesanan_baru,synthetic_informal
+"Siang kak jadi pesen ID card 200 pcs, desain nyusul sore ini",pesanan_baru,synthetic_informal
+"Min jadi pesen kaos 30 pcs, desain nyusul sore ini",pesanan_baru,synthetic_informal
+Min mau pesan PDH organisasi 200 pcs buat akhir bulan,pesanan_baru,synthetic_informal
+"tolong catat pesanan jaket angkatan 50 unit atas nama panitia, target akhir bulan",pesanan_baru,synthetic_informal
+"Halo kak jadi pesen vest 12 pcs, desain nyusul sore ini",pesanan_baru,synthetic_informal
+Halo kak mau pesan vest 200 pcs buat bulan depan,pesanan_baru,synthetic_informal
+"Siang kak kami fix ambil 24 pcs kaos, minta dibikinkan invoice DP ya",pesanan_baru,synthetic_informal
+"Permisi min fix order 50 rompi ya, deadline 10 hari lagi",pesanan_baru,synthetic_informal
+Pagi min minimal order bikin vest berapa pcs?,pertanyaan_produk,synthetic_informal
+Permisi min kalau bikin ID card DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Pagi min bisa bordir atau sablon plastisol untuk rompi?,pertanyaan_produk,synthetic_informal
+Malam kak estimasi pengerjaan ID card 30 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Malam kak ongkir ke luar kota buat 100 pcs pin kena berapa?,pertanyaan_produk,synthetic_informal
+Permisi min bisa request sampel atau mockup kaos dulu nggak?,pertanyaan_produk,synthetic_informal
+Permisi min kalau bikin kaus oblong DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Malam kak size chart atau ukuran jaket angkatan sampai big size ada?,pertanyaan_produk,synthetic_informal
+Pagi min minimal order bikin lanyard berapa pcs?,pertanyaan_produk,synthetic_informal
+kalau plakat pakai bahan cotton combed 30s atau drill ada?,pertanyaan_produk,synthetic_informal
+Halo kak kalau bikin rompi DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Permisi min ongkir ke luar kota buat 75 pcs jaket angkatan kena berapa?,pertanyaan_produk,synthetic_informal
+Permisi min minimal order bikin plakat berapa pcs?,pertanyaan_produk,synthetic_informal
+Malam kak bisa bordir atau sablon plastisol untuk vest?,pertanyaan_produk,synthetic_informal
+Kak pilihan warna kemeja PDH yang ready apa aja?,pertanyaan_produk,synthetic_informal
+size chart atau ukuran PDH organisasi sampai big size ada?,pertanyaan_produk,synthetic_informal
+Min minimal order bikin PDH organisasi berapa pcs?,pertanyaan_produk,synthetic_informal
+Kak harga jaket angkatan satuan berapa ya?,pertanyaan_produk,synthetic_informal
+Halo kak size chart atau ukuran kaus oblong sampai big size ada?,pertanyaan_produk,synthetic_informal
+Siang kak pilihan warna plakat yang ready apa aja?,pertanyaan_produk,synthetic_informal
+Kak pelunasannya pas barang jadi atau di awal?,pertanyaan_produk,synthetic_informal
+Siang kak lokasi konveksi GSP Apparel di Semarang sebelah mana ya?,pertanyaan_produk,synthetic_informal
+Halo kak boleh minta price list atau katalog lanyard?,pertanyaan_produk,synthetic_informal
+Pagi min ongkir ke luar kota buat 24 pcs rompi kena berapa?,pertanyaan_produk,synthetic_informal
+Min boleh minta price list atau katalog vest?,pertanyaan_produk,synthetic_informal
+Siang kak estimasi pengerjaan jaket angkatan 150 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Siang kak harga lanyard satuan berapa ya?,pertanyaan_produk,synthetic_informal
+Pagi min bisa request sampel atau mockup PDH organisasi dulu nggak?,pertanyaan_produk,synthetic_informal
+Permisi min bisa request sampel atau mockup ID card dulu nggak?,pertanyaan_produk,synthetic_informal
+pelunasannya pas barang jadi atau di awal?,pertanyaan_produk,synthetic_informal
+Pagi min pelunasannya pas barang jadi atau di awal?,pertanyaan_produk,synthetic_informal
+Pagi min ongkir ke luar kota buat 100 pcs ID card kena berapa?,pertanyaan_produk,synthetic_informal
+Permisi min bisa bordir atau sablon plastisol untuk PDH organisasi?,pertanyaan_produk,synthetic_informal
+Min ongkir ke luar kota buat 100 pcs rompi kena berapa?,pertanyaan_produk,synthetic_informal
+Permisi min harga PDH organisasi satuan berapa ya?,pertanyaan_produk,synthetic_informal
+Malam kak kalau bikin kaos DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Min kalau bikin lanyard DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Permisi min lokasi konveksi GSP Apparel di Semarang sebelah mana ya?,pertanyaan_produk,synthetic_informal
+Halo kak bisa bordir atau sablon plastisol untuk ID card?,pertanyaan_produk,synthetic_informal
+Pagi min size chart atau ukuran lanyard sampai big size ada?,pertanyaan_produk,synthetic_informal
+Kak minimal order bikin vest berapa pcs?,pertanyaan_produk,synthetic_informal
+Permisi min ongkir ke luar kota buat 75 pcs PDH organisasi kena berapa?,pertanyaan_produk,synthetic_informal
+Min ongkir ke luar kota buat 150 pcs lanyard kena berapa?,pertanyaan_produk,synthetic_informal
+Malam kak pilihan warna plakat yang ready apa aja?,pertanyaan_produk,synthetic_informal
+Min estimasi pengerjaan rompi 150 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Siang kak ongkir ke luar kota buat 75 pcs vest kena berapa?,pertanyaan_produk,synthetic_informal
+Halo kak lokasi konveksi GSP Apparel di Semarang sebelah mana ya?,pertanyaan_produk,synthetic_informal
+Min estimasi pengerjaan vest 100 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+"kalau mau pesan pin custom desain, bisa nggak?",pertanyaan_produk,synthetic_informal
+size chart atau ukuran jaket angkatan sampai big size ada?,pertanyaan_produk,synthetic_informal
+Kak bisa bordir atau sablon plastisol untuk kaus oblong?,pertanyaan_produk,synthetic_informal
+Malam kak ongkir ke luar kota buat 50 pcs kemeja PDH kena berapa?,pertanyaan_produk,synthetic_informal
+Halo kak kalau kaos pakai bahan cotton combed 30s atau drill ada?,pertanyaan_produk,synthetic_informal
+"Permisi min kalau mau pesan pin custom desain, bisa nggak?",pertanyaan_produk,synthetic_informal
+Pagi min ongkir ke luar kota buat 200 pcs ID card kena berapa?,pertanyaan_produk,synthetic_informal
+Pagi min lokasi konveksi GSP Apparel di Semarang sebelah mana ya?,pertanyaan_produk,synthetic_informal
+kalau kaos pakai bahan cotton combed 30s atau drill ada?,pertanyaan_produk,synthetic_informal
+Permisi min pelunasannya pas barang jadi atau di awal?,pertanyaan_produk,synthetic_informal
+bisa request sampel atau mockup rompi dulu nggak?,pertanyaan_produk,synthetic_informal
+bisa request sampel atau mockup vest dulu nggak?,pertanyaan_produk,synthetic_informal
+"Malam kak kalau mau pesan kemeja PDH custom desain, bisa nggak?",pertanyaan_produk,synthetic_informal
+bisa bordir atau sablon plastisol untuk kaus oblong?,pertanyaan_produk,synthetic_informal
+Malam kak estimasi pengerjaan lanyard 100 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Permisi min size chart atau ukuran jaket angkatan sampai big size ada?,pertanyaan_produk,synthetic_informal
+Min estimasi pengerjaan jaket angkatan 50 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Min minimal order bikin ID card berapa pcs?,pertanyaan_produk,synthetic_informal
+size chart atau ukuran ID card sampai big size ada?,pertanyaan_produk,synthetic_informal
+Min estimasi pengerjaan ID card 12 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Min pelunasannya pas barang jadi atau di awal?,pertanyaan_produk,synthetic_informal
+Malam kak boleh minta price list atau katalog ID card?,pertanyaan_produk,synthetic_informal
+Pagi min size chart atau ukuran pin sampai big size ada?,pertanyaan_produk,synthetic_informal
+Min bisa bordir atau sablon plastisol untuk pin?,pertanyaan_produk,synthetic_informal
+Kak lokasi konveksi GSP Apparel di Semarang sebelah mana ya?,pertanyaan_produk,synthetic_informal
+Siang kak pilihan warna pin yang ready apa aja?,pertanyaan_produk,synthetic_informal
+Halo kak kalau bikin ID card DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Min minimal order bikin jaket angkatan berapa pcs?,pertanyaan_produk,synthetic_informal
+Halo kak kalau PDH organisasi pakai bahan cotton combed 30s atau drill ada?,pertanyaan_produk,synthetic_informal
+Pagi min boleh minta price list atau katalog pin?,pertanyaan_produk,synthetic_informal
+Min boleh minta price list atau katalog PDH organisasi?,pertanyaan_produk,synthetic_informal
+Permisi min bisa bordir atau sablon plastisol untuk pin?,pertanyaan_produk,synthetic_informal
+Halo kak pilihan warna lanyard yang ready apa aja?,pertanyaan_produk,synthetic_informal
+Permisi min ongkir ke luar kota buat 12 pcs rompi kena berapa?,pertanyaan_produk,synthetic_informal
+Halo kak bisa request sampel atau mockup kemeja PDH dulu nggak?,pertanyaan_produk,synthetic_informal
+Halo kak pelunasannya pas barang jadi atau di awal?,pertanyaan_produk,synthetic_informal
+Siang kak estimasi pengerjaan pin 24 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Pagi min kalau bikin pin DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Kak bisa request sampel atau mockup jaket angkatan dulu nggak?,pertanyaan_produk,synthetic_informal
+Siang kak bisa request sampel atau mockup PDH organisasi dulu nggak?,pertanyaan_produk,synthetic_informal
+Halo kak kalau bikin PDH organisasi DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Malam kak minimal order bikin rompi berapa pcs?,pertanyaan_produk,synthetic_informal
+Halo kak bisa request sampel atau mockup lanyard dulu nggak?,pertanyaan_produk,synthetic_informal
+Kak ongkir ke luar kota buat 100 pcs kaus oblong kena berapa?,pertanyaan_produk,synthetic_informal
+Min harga pin satuan berapa ya?,pertanyaan_produk,synthetic_informal
+Siang kak pilihan warna ID card yang ready apa aja?,pertanyaan_produk,synthetic_informal
+Malam kak pilihan warna vest yang ready apa aja?,pertanyaan_produk,synthetic_informal
+"Min kalau mau pesan vest custom desain, bisa nggak?",pertanyaan_produk,synthetic_informal
+Pagi min boleh minta price list atau katalog kaus oblong?,pertanyaan_produk,synthetic_informal
+"Pagi min kalau mau pesan pin custom desain, bisa nggak?",pertanyaan_produk,synthetic_informal
+Halo kak boleh minta price list atau katalog pin?,pertanyaan_produk,synthetic_informal
+kalau kemeja PDH pakai bahan cotton combed 30s atau drill ada?,pertanyaan_produk,synthetic_informal
+Malam kak bisa request sampel atau mockup lanyard dulu nggak?,pertanyaan_produk,synthetic_informal
+Malam kak kalau bikin plakat DP-nya minimal berapa persen ya?,pertanyaan_produk,synthetic_informal
+Pagi min size chart atau ukuran kaus oblong sampai big size ada?,pertanyaan_produk,synthetic_informal
+Min pilihan warna pin yang ready apa aja?,pertanyaan_produk,synthetic_informal
+pilihan warna rompi yang ready apa aja?,pertanyaan_produk,synthetic_informal
+"Halo kak kalau mau pesan kaus oblong custom desain, bisa nggak?",pertanyaan_produk,synthetic_informal
+Min estimasi pengerjaan kemeja PDH 75 pcs biasanya berapa hari?,pertanyaan_produk,synthetic_informal
+Kak ongkir ke luar kota buat 100 pcs pin kena berapa?,pertanyaan_produk,synthetic_informal
+Malam kak bisa bordir atau sablon plastisol untuk PDH organisasi?,pertanyaan_produk,synthetic_informal
+Siang kak pilihan warna kemeja PDH yang ready apa aja?,pertanyaan_produk,synthetic_informal
+pilihan warna PDH organisasi yang ready apa aja?,pertanyaan_produk,synthetic_informal
+Pagi min hasil sablon PDH organisasi kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+"Kak jahitan di bagian lengan jaket angkatan banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+Halo kak warna plakat yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+Malam kak kenapa pesanan kaos kami belum jadi padahal sudah lewat deadline?,keluhan,synthetic_informal
+Malam kak pesanan jaket angkatan kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+hasil bordir kaus oblong kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+Malam kak pesanan pin kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+dari kemarin chat ditanya update lanyard responnya lambat banget,keluhan,synthetic_informal
+Halo kak kenapa pesanan PDH organisasi kami belum jadi padahal sudah lewat deadline?,keluhan,synthetic_informal
+Permisi min dari kemarin chat ditanya update kaus oblong responnya lambat banget,keluhan,synthetic_informal
+"bordir logo di kaus oblong posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+"Halo kak karena jaket angkatan salah cetak dan telat, ini bisa refund atau gimana?",keluhan,synthetic_informal
+Malam kak kenapa pesanan kaus oblong kami belum jadi padahal sudah lewat deadline?,keluhan,synthetic_informal
+"Permisi min jahitan di bagian lengan plakat banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+"Pagi min bordir logo di plakat posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+"bordir logo di pin posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+Min warna PDH organisasi yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+"Halo kak karena vest salah cetak dan telat, ini bisa refund atau gimana?",keluhan,synthetic_informal
+"Permisi min barang kemeja PDH yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+Pagi min hasil bordir PDH organisasi kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+Permisi min hasil bordir jaket angkatan kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+"Siang kak jahitan di bagian lengan plakat banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+Siang kak hasil sablon kaos kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+"bordir logo di vest posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+Malam kak dari kemarin chat ditanya update kaos responnya lambat banget,keluhan,synthetic_informal
+"Malam kak jahitan di bagian lengan PDH organisasi banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+"barang kaus oblong yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+Pagi min hasil bordir ID card kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+Pagi min hasil sablon rompi kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+Malam kak kenapa pesanan jaket angkatan kami belum jadi padahal sudah lewat deadline?,keluhan,synthetic_informal
+Halo kak hasil sablon jaket angkatan kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+Malam kak warna pin yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+hasil sablon PDH organisasi kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+"Min barang PDH organisasi yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+"ada beberapa pin cacat kain kena noda, minta garansi tukar",keluhan,synthetic_informal
+Halo kak hasil sablon ID card kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+"Kak barang vest yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+Halo kak warna kaus oblong yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+"Halo kak jahitan di bagian lengan rompi banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+Halo kak warna jaket angkatan yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+dari kemarin chat ditanya update PDH organisasi responnya lambat banget,keluhan,synthetic_informal
+Min kenapa pesanan rompi kami belum jadi padahal sudah lewat deadline?,keluhan,synthetic_informal
+Permisi min dari kemarin chat ditanya update pin responnya lambat banget,keluhan,synthetic_informal
+"Min ukuran lanyard yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+"Permisi min ukuran jaket angkatan yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+"Min ukuran pin yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+Min warna plakat yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+pesanan kaus oblong kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+"Malam kak ukuran lanyard yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+Min hasil sablon plakat kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+pesanan ID card kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+Pagi min pesanan plakat kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+"ukuran rompi yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+Halo kak dari kemarin chat ditanya update kemeja PDH responnya lambat banget,keluhan,synthetic_informal
+Siang kak warna PDH organisasi yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+dari kemarin chat ditanya update kaus oblong responnya lambat banget,keluhan,synthetic_informal
+Pagi min pesanan jaket angkatan kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+"Permisi min bordir logo di kemeja PDH posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+hasil sablon kaus oblong kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+Siang kak hasil bordir pin kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+"Malam kak barang plakat yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+"Malam kak barang ID card yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+dari kemarin chat ditanya update kemeja PDH responnya lambat banget,keluhan,synthetic_informal
+Siang kak dari kemarin chat ditanya update ID card responnya lambat banget,keluhan,synthetic_informal
+"Siang kak jahitan di bagian lengan kaus oblong banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+Min warna lanyard yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+"Malam kak ada beberapa kaos cacat kain kena noda, minta garansi tukar",keluhan,synthetic_informal
+Malam kak warna vest yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+"karena jaket angkatan salah cetak dan telat, ini bisa refund atau gimana?",keluhan,synthetic_informal
+"Pagi min ukuran kemeja PDH yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+"Min karena kemeja PDH salah cetak dan telat, ini bisa refund atau gimana?",keluhan,synthetic_informal
+"Halo kak bordir logo di lanyard posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+"barang ID card yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+"Siang kak bordir logo di pin posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+Siang kak pesanan plakat kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+"Kak karena kaus oblong salah cetak dan telat, ini bisa refund atau gimana?",keluhan,synthetic_informal
+Permisi min dari kemarin chat ditanya update plakat responnya lambat banget,keluhan,synthetic_informal
+Halo kak dari kemarin chat ditanya update jaket angkatan responnya lambat banget,keluhan,synthetic_informal
+"Siang kak bordir logo di kaus oblong posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+Malam kak dari kemarin chat ditanya update lanyard responnya lambat banget,keluhan,synthetic_informal
+"Min karena rompi salah cetak dan telat, ini bisa refund atau gimana?",keluhan,synthetic_informal
+Kak hasil sablon rompi kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+"Min ada beberapa lanyard cacat kain kena noda, minta garansi tukar",keluhan,synthetic_informal
+hasil bordir plakat kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+Permisi min pesanan kemeja PDH kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+Malam kak hasil bordir kemeja PDH kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+"Permisi min barang ID card yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+Permisi min hasil sablon pin kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+Kak pesanan kaos kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+Kak warna lanyard yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+"Siang kak bordir logo di kemeja PDH posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+"Min ada beberapa vest cacat kain kena noda, minta garansi tukar",keluhan,synthetic_informal
+Siang kak hasil bordir jaket angkatan kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+Permisi min kenapa pesanan vest kami belum jadi padahal sudah lewat deadline?,keluhan,synthetic_informal
+"Pagi min bordir logo di pin posisinya miring, gimana solusinya?",keluhan,synthetic_informal
+"Siang kak karena kemeja PDH salah cetak dan telat, ini bisa refund atau gimana?",keluhan,synthetic_informal
+Malam kak dari kemarin chat ditanya update pin responnya lambat banget,keluhan,synthetic_informal
+Halo kak warna pin yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+Siang kak warna kaus oblong yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+Kak dari kemarin chat ditanya update vest responnya lambat banget,keluhan,synthetic_informal
+Malam kak dari kemarin chat ditanya update kemeja PDH responnya lambat banget,keluhan,synthetic_informal
+"Min jahitan di bagian lengan vest banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+"Malam kak ukuran PDH organisasi yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+Min pesanan PDH organisasi kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+Halo kak pesanan vest kami jumlahnya kurang dari yang dipesan,keluhan,synthetic_informal
+"barang PDH organisasi yang diterima nggak sesuai garansi, tolong ditindaklanjuti",keluhan,synthetic_informal
+"Kak jahitan di bagian lengan kemeja PDH banyak yang lepas, bisa revisi?",keluhan,synthetic_informal
+Pagi min hasil bordir vest kurang rapi dan benangnya berantakan,keluhan,synthetic_informal
+Siang kak warna rompi yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+Halo kak hasil sablon PDH organisasi kemarin ada yang luntur dan terkelupas,keluhan,synthetic_informal
+Halo kak dari kemarin chat ditanya update vest responnya lambat banget,keluhan,synthetic_informal
+"Siang kak ukuran kaus oblong yang datang ketuker, pesannya XL kok dapat M semua",keluhan,synthetic_informal
+Kak warna ID card yang dikirim beda dengan desain yang kita sepakati,keluhan,synthetic_informal
+Halo kak,lainnya,synthetic_other
+Permisi,lainnya,synthetic_other
+Tes,lainnya,synthetic_other
+Min,lainnya,synthetic_other
+Halo min,lainnya,synthetic_other
+Selamat pagi,lainnya,synthetic_other
+Selamat siang kak,lainnya,synthetic_other
+Selamat malam min,lainnya,synthetic_other
+Assalamualaikum kak,lainnya,synthetic_other
+Terima kasih kak barang sudah sampai dengan aman,lainnya,synthetic_other
+"Makasih banyak ya min, bagus banget hasilnya",lainnya,synthetic_other
+"Alhamdulillah paket sudah diterima dengan baik, terima kasih",lainnya,synthetic_other
+"Oke siap kak, makasih infonya ya",lainnya,synthetic_other
+"Baik min, terima kasih banyak sudah dibantu",lainnya,synthetic_other
+Maaf salah kirim pesan,lainnya,synthetic_other
+Salah sambung kak maaf,lainnya,synthetic_other
+Waduh maaf min salah chat grup,lainnya,synthetic_other
+Promo pinjaman online cair 5 menit klik link ini,lainnya,synthetic_other
+Jual pulsa dan paket data murah meriah,lainnya,synthetic_other
+Info loker Semarang dong kak,lainnya,synthetic_other
+Nanti jam 7 jadi nongkrong gak?,lainnya,synthetic_other
+Menu nasi goreng spesial masih buka?,lainnya,synthetic_other
+Cuaca Semarang hari ini hujan terus ya,lainnya,synthetic_other
+Bro nanti futsal jadi jam berapa?,lainnya,synthetic_other
+Titip absen kuliah pagi dong,lainnya,synthetic_other
+"Min maaf salah kirim, tadi mau ngechat toko pulsa all operator",lainnya,synthetic_other
+"Halo makasih banget ya, pelayanan ramah dan cepat",lainnya,synthetic_other
+"Mas maaf salah kirim, tadi mau ngechat toko tiket konser",lainnya,synthetic_other
+"makasih banget ya, pelayanan ramah dan cepat",lainnya,synthetic_other
+Min ada info voucher game daerah Semarang?,lainnya,synthetic_other
+"oke ditunggu ya, terima kasih sebelumnya",lainnya,synthetic_other
+ada info servis laptop daerah Semarang?,lainnya,synthetic_other
+"Dapatkan jasa tambah followers IG khusus hari ini saja, balas YA untuk daftar",lainnya,synthetic_other
+"Bro makasih banget ya, pelayanan ramah dan cepat",lainnya,synthetic_other
+"Dapatkan promo kartu kredit bebas iuran khusus hari ini saja, balas YA untuk daftar",lainnya,synthetic_other
+"Kak makasih banget ya, pelayanan ramah dan cepat",lainnya,synthetic_other
+"Kak siap, nanti saya kabari lagi kalau ada update",lainnya,synthetic_other
+Bro ada info tiket konser daerah Semarang?,lainnya,synthetic_other
+"Dapatkan pinjaman cepat tanpa jaminan khusus hari ini saja, balas YA untuk daftar",lainnya,synthetic_other
+"Kak maaf salah kirim, tadi mau ngechat toko sepatu olahraga",lainnya,synthetic_other
+"Min halo, lagi sibuk gak? mau tanya soal servis laptop",lainnya,synthetic_other
+"Mbak halo, lagi sibuk gak? mau tanya soal sewa proyektor",lainnya,synthetic_other
+"Mbak maaf salah kirim, tadi mau ngechat toko jasa ketik skripsi",lainnya,synthetic_other
+"Halo siap, nanti saya kabari lagi kalau ada update",lainnya,synthetic_other
+Bro jual catering nasi kotak juga gak?,lainnya,synthetic_other
+"Mbak siap, nanti saya kabari lagi kalau ada update",lainnya,synthetic_other
+Bro ada info catering nasi kotak daerah Semarang?,lainnya,synthetic_other
+"Penawaran spesial pinjaman cepat tanpa jaminan, langsung klik tautan di bio kami",lainnya,synthetic_other
+"Penawaran spesial kredit HP tanpa DP, langsung klik tautan di bio kami",lainnya,synthetic_other
+Kak jual catering nasi kotak juga gak?,lainnya,synthetic_other
+"maaf salah kirim, tadi mau ngechat toko sewa proyektor",lainnya,synthetic_other
+ada info kos-kosan dekat kampus daerah Semarang?,lainnya,synthetic_other
+"Penawaran spesial investasi kripto profit harian, langsung klik tautan di bio kami",lainnya,synthetic_other
+"Dapatkan slot bonus member baru khusus hari ini saja, balas YA untuk daftar",lainnya,synthetic_other
+"Mas halo, lagi sibuk gak? mau tanya soal pulsa all operator",lainnya,synthetic_other
+Min jual sepatu olahraga juga gak?,lainnya,synthetic_other
+"Mas maaf salah kirim, tadi mau ngechat toko sepatu olahraga",lainnya,synthetic_other
+"Halo oke ditunggu ya, terima kasih sebelumnya",lainnya,synthetic_other
+Mbak ada info tiket konser daerah Semarang?,lainnya,synthetic_other
+"Halo halo, lagi sibuk gak? mau tanya soal helm motor",lainnya,synthetic_other
+"Min halo, lagi sibuk gak? mau tanya soal sewa proyektor",lainnya,synthetic_other
+"Mas halo, lagi sibuk gak? mau tanya soal tiket konser",lainnya,synthetic_other
+Kak jual tiket konser juga gak?,lainnya,synthetic_other
+"Bro oke ditunggu ya, terima kasih sebelumnya",lainnya,synthetic_other
+"Kak maaf salah kirim, tadi mau ngechat toko pulsa all operator",lainnya,synthetic_other
+"Bro halo, lagi sibuk gak? mau tanya soal catering nasi kotak",lainnya,synthetic_other
+"Kak oke ditunggu ya, terima kasih sebelumnya",lainnya,synthetic_other
+"Bro halo, lagi sibuk gak? mau tanya soal voucher game",lainnya,synthetic_other
+"Min siap, nanti saya kabari lagi kalau ada update",lainnya,synthetic_other
+Mas ada info servis laptop daerah Semarang?,lainnya,synthetic_other
+Mbak ada info helm motor daerah Semarang?,lainnya,synthetic_other
+Halo jual kos-kosan dekat kampus juga gak?,lainnya,synthetic_other
+Mas jual sewa proyektor juga gak?,lainnya,synthetic_other
+"Penawaran spesial jasa tambah followers IG, langsung klik tautan di bio kami",lainnya,synthetic_other
+"Mas halo, lagi sibuk gak? mau tanya soal helm motor",lainnya,synthetic_other
+"Kak halo, lagi sibuk gak? mau tanya soal sewa proyektor",lainnya,synthetic_other
+"Dapatkan investasi kripto profit harian khusus hari ini saja, balas YA untuk daftar",lainnya,synthetic_other
+"maaf salah kirim, tadi mau ngechat toko pulsa all operator",lainnya,synthetic_other
+Kak jual kue ulang tahun juga gak?,lainnya,synthetic_other
+"Min makasih banget ya, pelayanan ramah dan cepat",lainnya,synthetic_other
+Kak ada info pulsa all operator daerah Semarang?,lainnya,synthetic_other
+Bro jual helm motor juga gak?,lainnya,synthetic_other
+"Bro siap, nanti saya kabari lagi kalau ada update",lainnya,synthetic_other
+"Kak halo, lagi sibuk gak? mau tanya soal catering nasi kotak",lainnya,synthetic_other
+Mas ada info jasa ketik skripsi daerah Semarang?,lainnya,synthetic_other
+Min jual servis laptop juga gak?,lainnya,synthetic_other
+Kak jual voucher game juga gak?,lainnya,synthetic_other
+"Mbak maaf salah kirim, tadi mau ngechat toko kos-kosan dekat kampus",lainnya,synthetic_other
+"Penawaran spesial promo kartu kredit bebas iuran, langsung klik tautan di bio kami",lainnya,synthetic_other
+Mbak jual sepatu olahraga juga gak?,lainnya,synthetic_other
+ada info catering nasi kotak daerah Semarang?,lainnya,synthetic_other
+"Mas oke ditunggu ya, terima kasih sebelumnya",lainnya,synthetic_other
+Mas jual pulsa all operator juga gak?,lainnya,synthetic_other
+"siap, nanti saya kabari lagi kalau ada update",lainnya,synthetic_other
+Mbak ada info kopi susu literan daerah Semarang?,lainnya,synthetic_other
+Halo ada info jasa ketik skripsi daerah Semarang?,lainnya,synthetic_other
+"Halo halo, lagi sibuk gak? mau tanya soal voucher game",lainnya,synthetic_other
+"Penawaran spesial slot bonus member baru, langsung klik tautan di bio kami",lainnya,synthetic_other
+Min ada info jasa ketik skripsi daerah Semarang?,lainnya,synthetic_other

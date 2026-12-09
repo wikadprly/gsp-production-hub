@@ -32,7 +32,7 @@ backend/
   prisma/             # schema.prisma, migrations, seed.ts
   src/
     config/           # env.ts
-    lib/              # prisma, auth, password, order-mapper, ai-service, ds-service, http-error, openapi
+    lib/              # prisma, auth, password, order-mapper, ai-service, risk-service, http-error, openapi
     middlewares/      # auth.middleware, validate.middleware (Joi), error.middleware
     validators/       # schemas.ts (Joi)
     routes/           # health, auth, products, dashboard, queue, orders, ai (/api/v1/*)
@@ -49,5 +49,5 @@ docs/
 ## Catatan Penting
 
 - Semua pemanggilan jaringan dari Frontend WAJIB melalui `frontend/src/lib/api-client.ts` (Axios) ke Express Backend `/api/v1/*`.
-- Layanan Gen AI dan Data Science WAJIB diakses melalui Backend (`backend/src/lib/ai-service.ts`, `backend/src/lib/ds-service.ts`), bukan langsung dari Frontend.
+- `ai-service/` (FastAPI) melayani AI Order Parsing (`/parse-order`) dan model risiko (`/risk-score`) lewat satu `AI_SERVICE_URL`; WAJIB diakses melalui Backend (`backend/src/lib/ai-service.ts`, `backend/src/lib/risk-service.ts`), bukan langsung dari Frontend.
 - Jangan memakai data pelanggan asli; gunakan data sintetis.

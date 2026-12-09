@@ -1,21 +1,34 @@
-# Environment & secret
-.env
-.env.*
-!.env.example
-
-# Virtualenv
-.venv/
-venv/
-
-# Cache Python / tools
+# Python
 __pycache__/
-*.pyc
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Jupyter
 .ipynb_checkpoints/
 
-# Model hasil training dibuat ulang dari notebook; hapus baris ini jika ingin di-commit untuk deploy
-# models/*.joblib
+# OS
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+.coverage
+htmlcov/
+.pytest_cache/

@@ -42,7 +42,7 @@ Repo sudah dilengkapi Blueprint [`render.yaml`](../render.yaml):
    - `CORS_ORIGIN=https://<nama-site-anda>.netlify.app`
    - `AI_SERVICE_URL=https://<ai-service-render>.onrender.com`
    - `AI_SERVICE_TIMEOUT_MS=25000`
-   - *(Opsional)* `DS_SERVICE_URL=<URL FastAPI Data Science>`
+   - *(Opsional)* `RISK_STRICT_MODE=false` — model risiko juga dilayani ai-service di atas (`/risk-score`), tidak perlu URL terpisah
 5. Setelah deploy selesai, verifikasi dengan membuka `https://<backend-render>.onrender.com/api/v1/health`.
 
 ---

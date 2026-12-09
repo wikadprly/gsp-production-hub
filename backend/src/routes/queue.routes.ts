@@ -3,7 +3,7 @@ import { OrderStatus, RiskCategory } from "@prisma/client";
 import {
   buildDsRecommendations,
   WEEKLY_EMBROIDERY_CAPACITY_BATCHES,
-} from "../lib/ds-service";
+} from "../lib/risk-service";
 import { mapOrderListItem, orderListInclude } from "../lib/order-mapper";
 import { prisma } from "../lib/prisma";
 import type { QueueResponse } from "../lib/types";

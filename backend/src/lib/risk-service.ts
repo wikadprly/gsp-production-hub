@@ -8,6 +8,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const WEEKLY_EMBROIDERY_CAPACITY_BATCHES = 5;
 
 export type RiskCalculationInput = {
+  /** Nama produk master (salah satu dari 8 kategori) — fitur `barang` model risiko ai-service. */
+  productName: string;
   status: OrderStatus;
   quantity: number;
   remainingQty: number;
@@ -161,98 +163,141 @@ export function calculateBaselineRisk(
   };
 }
 
+// Status pesanan backend -> nilai `progres` yang dikenal model risiko ai-service.
+// "Dikirim" tidak ada di data latih; secara produksi pesanan itu sudah Selesai.
+const STATUS_TO_PROGRES: Record<OrderStatus, "Pengajuan" | "Diterima" | "Produksi" | "Selesai"> = {
+  PENGAJUAN: "Pengajuan",
+  DITERIMA: "Diterima",
+  PRODUKSI: "Produksi",
+  SELESAI: "Selesai",
+  DIKIRIM: "Selesai",
+};
+
+const LEVEL_TO_CATEGORY: Record<string, RiskCategory> = {
+  rendah: RiskCategory.RENDAH,
+  sedang: RiskCategory.SEDANG,
+  tinggi: RiskCategory.TINGGI,
+};
+
+/** Versi artefak yang dilaporkan ai-service bila `models/risk_model.joblib` gagal dimuat. */
+const AI_RULE_BASED_VERSION = "rule-based-fallback";
+export const AI_RISK_MODEL_PREFIX = "ai-risk-model";
+
+type AiRiskScoreResponse = {
+  risk_score?: number;
+  level?: string;
+  alasan?: string;
+  model_version?: string;
+};
+
+function daysBetweenUtc(from: Date, to: Date): number {
+  const fromUtc = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
+  const toUtc = Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate());
+  return Math.round((toUtc - fromUtc) / DAY_MS);
+}
+
+function describeAxiosFailure(err: unknown): string {
+  if (!axios.isAxiosError(err)) return "gangguan tidak terduga";
+  if (err.code === "ECONNABORTED") return "timeout";
+  if (err.code === "ECONNREFUSED") return "ai-service tidak berjalan";
+  if (err.response?.status) {
+    const detail = (err.response.data as { detail?: unknown } | null)?.detail;
+    const text =
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail
+              .map((d) => (d && typeof d === "object" ? (d as { msg?: string }).msg : ""))
+              .filter(Boolean)
+              .join("; ")
+          : "";
+    return `HTTP ${err.response.status}${text ? `: ${text}` : ""}`;
+  }
+  return err.message;
+}
+
+/** Penanda hasil yang berasal dari model ML ai-service (bukan baseline lokal). */
+export function isAiRiskModelVersion(modelVersion: string | null | undefined): boolean {
+  return Boolean(modelVersion?.startsWith(AI_RISK_MODEL_PREFIX));
+}
+
 /**
- * Memanggil layanan Data Science eksternal (FastAPI /risk-score) menggunakan Axios.
- * Jika layanan tidak tersedia:
- * - AI_STRICT_MODE=true -> melempar error 503 terstruktur.
- * - AI_STRICT_MODE=false -> fallback otomatis ke model baseline lokal dengan pemberitahuan jelas.
+ * Prediksi risiko keterlambatan memakai model ML di `ai-service` (`POST {AI_SERVICE_URL}/risk-score`)
+ * — layanan FastAPI yang sama dengan AI Order Parsing.
+ *
+ * Bila ai-service belum dikonfigurasi / tidak terjangkau / menolak input:
+ * - RISK_STRICT_MODE=true  -> melempar 503 terstruktur.
+ * - RISK_STRICT_MODE=false -> fallback otomatis ke rumus baseline lokal dengan pemberitahuan jelas.
  */
 export async function evaluateOrderRisk(
   input: RiskCalculationInput,
   options?: { strict?: boolean },
 ): Promise<RiskCalculationResult> {
-  const strict = options?.strict ?? env.dsStrictMode;
+  const strict = options?.strict ?? env.riskStrictMode;
 
-  if (env.dsServiceUrl) {
-    try {
-      const response = await axios.post<{
-        score?: number;
-        category?: string;
-        reason?: string;
-        model_version?: string;
-      }>(
-        `${env.dsServiceUrl}/risk-score`,
-        {
-          status: input.status,
-          quantity: input.quantity,
-          remaining_qty: input.remainingQty,
-          deadline: input.deadlineAt.toISOString().slice(0, 10),
-          estimated_duration_days: input.estimatedDurationDays,
-          estimated_remaining_days: input.estimatedRemainingDays,
-          requires_embroidery: input.requiresEmbroidery,
-          embroidery_batch_size: input.embroideryBatchSize,
-        },
-        {
-          timeout: 5000,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-
-      const data = response.data;
-      if (typeof data?.score === "number") {
-        const fallback = calculateBaselineRisk(input);
-        const score = Math.round(Math.max(0, Math.min(100, data.score)));
-        const catRaw = (data.category ?? "").toUpperCase();
-        const category =
-          catRaw === "TINGGI"
-            ? RiskCategory.TINGGI
-            : catRaw === "SEDANG"
-              ? RiskCategory.SEDANG
-              : catRaw === "RENDAH"
-                ? RiskCategory.RENDAH
-                : score <= 33
-                  ? RiskCategory.RENDAH
-                  : score <= 66
-                    ? RiskCategory.SEDANG
-                    : RiskCategory.TINGGI;
-
-        return {
-          ...fallback,
-          score,
-          category,
-          reason: data.reason || fallback.reason,
-          modelVersion: data.model_version || "fastapi-ds-model",
-          serviceMode: "live",
-          serviceNotice: null,
-        };
-      }
-    } catch (err) {
-      const detail = axios.isAxiosError(err)
-        ? err.code === "ECONNABORTED"
-          ? "timeout"
-          : err.response?.status
-            ? `HTTP ${err.response.status}`
-            : err.message
-        : "gangguan tidak terduga";
-
-      if (strict) {
-        throw serviceUnavailable(
-          "DS_SERVICE_UNAVAILABLE",
-          `Layanan prediksi risiko Data Science sedang tidak dapat diakses (${detail}). Silakan coba beberapa saat lagi.`,
-        );
-      }
-
-      return calculateBaselineRisk(
-        input,
-        `Layanan Data Science eksternal sedang tidak aktif (${detail}); skor dihitung menggunakan model baseline lokal.`,
-      );
-    }
+  if (!env.aiServiceUrl) {
+    return calculateBaselineRisk(
+      input,
+      "Menggunakan rumus baseline risiko lokal (ds-baseline-v1). Atur AI_SERVICE_URL di backend untuk memakai model risiko ai-service.",
+    );
   }
 
-  return calculateBaselineRisk(
-    input,
-    "Menggunakan model baseline risiko lokal (ds-baseline-v1). Konfigurasikan DS_SERVICE_URL di backend untuk memakai model FastAPI eksternal.",
-  );
+  const assessedAt = input.assessedAt ?? new Date();
+  try {
+    const response = await axios.post<AiRiskScoreResponse>(
+      `${env.aiServiceUrl}/risk-score`,
+      {
+        barang: input.productName,
+        jumlah: Math.max(1, input.quantity),
+        progres: STATUS_TO_PROGRES[input.status],
+        estimasi_sisa_pengerjaan: Math.max(0, input.estimatedRemainingDays),
+        sisa_hari_deadline: daysBetweenUtc(assessedAt, input.deadlineAt),
+      },
+      {
+        timeout: env.riskServiceTimeoutMs,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+      },
+    );
+
+    const data = response.data;
+    if (typeof data?.risk_score !== "number") {
+      throw new Error("respons /risk-score tidak sesuai kontrak (risk_score tidak ada)");
+    }
+
+    const baseline = calculateBaselineRisk(input);
+    const score = Math.round(Math.max(0, Math.min(1, data.risk_score)) * 100);
+    const category =
+      LEVEL_TO_CATEGORY[(data.level ?? "").toLowerCase()] ??
+      (score < 40 ? RiskCategory.RENDAH : score < 70 ? RiskCategory.SEDANG : RiskCategory.TINGGI);
+    const artifactVersion = data.model_version || "unknown";
+    const usesMlModel = artifactVersion !== AI_RULE_BASED_VERSION;
+
+    return {
+      ...baseline,
+      score,
+      category,
+      reason: data.alasan || baseline.reason,
+      modelVersion: usesMlModel
+        ? `${AI_RISK_MODEL_PREFIX}-v${artifactVersion}`
+        : `${AI_RISK_MODEL_PREFIX}-${AI_RULE_BASED_VERSION}`,
+      serviceMode: usesMlModel ? "live" : "fallback",
+      serviceNotice: usesMlModel
+        ? null
+        : "ai-service aktif tetapi models/risk_model.joblib belum termuat; skor dihitung dengan aturan cadangan ai-service.",
+    };
+  } catch (err) {
+    const detail = err instanceof Error && !axios.isAxiosError(err) ? err.message : describeAxiosFailure(err);
+    if (strict) {
+      throw serviceUnavailable(
+        "AI_SERVICE_UNAVAILABLE",
+        `Model prediksi risiko di ai-service sedang tidak dapat diakses (${detail}). Silakan coba beberapa saat lagi.`,
+      );
+    }
+    return calculateBaselineRisk(
+      input,
+      `Model risiko ai-service tidak dapat diakses (${detail}); skor dihitung dengan rumus baseline lokal.`,
+    );
+  }
 }
 
 export function buildDsRecommendations(params: {
