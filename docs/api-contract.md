@@ -2,8 +2,8 @@
 
 Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 1. **Tim Full-Stack Web** (Frontend Vite + Axios <-> Backend Express `/api/v1`)
-2. **Tim Gen AI Engineer** (Backend Express <-> Layanan FastAPI Gen AI)
-3. **Tim Data Science Specialist** (Backend Express <-> Layanan FastAPI Data Science)
+2. **Tim Gen AI Engineer** (Backend Express <-> `ai-service` FastAPI: AI Order Parsing)
+3. **Tim Data Science Specialist** (Backend Express <-> `ai-service` FastAPI: model risiko keterlambatan)
 
 > Spesifikasi mesin juga tersedia secara live pada endpoint `GET /api/v1/docs` (OpenAPI 3.0 JSON).
 
@@ -20,7 +20,7 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
   {
     "success": false,
     "error": "Pesan kesalahan yang jelas dalam Bahasa Indonesia.",
-    "code": "VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | AI_SERVICE_UNAVAILABLE | DS_SERVICE_UNAVAILABLE | DATABASE_UNAVAILABLE | INTERNAL_SERVER_ERROR",
+    "code": "VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | AI_SERVICE_UNAVAILABLE | DATABASE_UNAVAILABLE | INTERNAL_SERVER_ERROR",
     "details": [{ "path": "quantity", "message": "Jumlah minimal 1 pcs." }]
   }
   ```
@@ -32,7 +32,7 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 ### 2.1 Health & Docs
 | Method | Endpoint | Deskripsi |
 |---|---|---|
-| `GET` | `/api/v1/health` | Status backend, koneksi PostgreSQL, serta konfigurasi layanan Gen AI & DS |
+| `GET` | `/api/v1/health` | Status backend, koneksi PostgreSQL, serta status ai-service (Gemini, intent model, model risiko) |
 | `GET` | `/api/v1/docs` | Spesifikasi OpenAPI 3.0 JSON |
 
 ### 2.2 Autentikasi Admin
@@ -94,103 +94,123 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 
 Konfigurasi env di backend:
 - `AI_SERVICE_URL=http://localhost:8000` (atau `https://<ai-service-host>`)
-- `AI_SERVICE_TIMEOUT_MS=25000` (harus lebih besar dari `GEMINI_TIMEOUT_MS` minimum `10000` ms di `ai-service`)
+- `AI_SERVICE_TIMEOUT_MS=25000` (harus lebih besar dari `LLM_TIMEOUT_SECONDS` di `ai-service`, default 20 detik)
 
 ### `GET {AI_SERVICE_URL}/health`
-Dipanggil oleh `GET /api/v1/health` backend untuk memantau status layanan AI serta kesiapan `GEMINI_API_KEY`.
+Dipanggil oleh `GET /api/v1/health` backend (field `dependencies.genAiService`).
+```json
+{
+  "status": "ok",
+  "intent_model_loaded": true,
+  "intent_model_version": "1.1.0",
+  "llm_configured": true,
+  "llm_model": "gemini-3.5-flash-lite",
+  "parser_prompt_version": "v2"
+}
+```
+- `llm_configured=false` -> backend melaporkan `status: "degraded"` (parsing tetap jalan memakai rule-based).
+- `parser_prompt_version` disimpan sebagai `promptVersion` pada hasil parsing yang berasal dari Gemini.
 
 ### `POST {AI_SERVICE_URL}/parse-order`
 **Request (dikirim oleh Backend via Axios):**
 ```json
 {
-  "teks": "Sore kak, mau pesan kaus 3 lusin atas nama HMJ Manajemen, deadline 20 Desember. DP dulu ya.",
-  "sumber": "whatsapp",
-  "tanggal_pesan": "2026-12-05"
+  "raw_text": "Sore kak, mau pesan kaus 3 lusin 45rb/pcs atas nama HMJ Manajemen, deadline 20 Desember. DP dulu ya.",
+  "tanggal_referensi": "2026-12-05"
 }
 ```
-- `teks`: 3–5.000 karakter.
-- `sumber`: `"whatsapp"` (default untuk WhatsApp/Instagram/Offline) atau `"excel"` (untuk `sourceChannel: "EXCEL"`).
-- `tanggal_pesan`: format ISO `YYYY-MM-DD`, dipakai `ai-service` untuk menghitung tenggat relatif.
+- `raw_text`: teks chat/Excel pelanggan (wajib, min 1 karakter).
+- `tanggal_referensi`: format ISO `YYYY-MM-DD`, acuan untuk tanggal relatif ("besok", tanggal tanpa tahun). Backend mengirim tanggal hari ini.
 
-**Response `200 OK` (saat berhasil):**
+**Response `200 OK`:**
 ```json
 {
-  "berhasil": true,
-  "data": {
-    "intent": "pesanan_baru",
-    "tugas": "HMJ Manajemen",
-    "barang": "Kaos",
-    "jumlah": 36,
-    "deadline": "2026-12-20",
-    "harga": null,
-    "pembayaran": "DP",
-    "catatan": null,
-    "field_tidak_yakin": []
-  },
-  "model_ai": "gemini-3.5-flash-lite",
-  "versi_prompt": "v1",
-  "latency_ms": 1240,
-  "pesan_error": null
+  "intent": "pesanan_baru",
+  "nama_pelanggan": "HMJ Manajemen",
+  "daftar_barang": [
+    { "produk": "Kaos", "jumlah": 36, "satuan": "pcs", "catatan": null, "harga_satuan": 45000 }
+  ],
+  "deadline": "2026-12-20",
+  "status_pembayaran": "DP",
+  "raw_text": "Sore kak, mau pesan kaus 3 lusin ...",
+  "confidence": 0.95,
+  "sumber": "llm",
+  "model": "gemini/gemini-3.5-flash-lite"
 }
 ```
+- `harga_satuan` (per barang): harga per pcs dalam Rupiah yang disebut/dikonfirmasi pelanggan; `null` jika hanya total/budget/besaran DP yang disebut atau harga tidak disebut.
+- `status_pembayaran`: `"DP"` / `"Lunas"` / `null`, berdasarkan pernyataan pelanggan di chat; selalu `null` untuk intent selain `pesanan_baru`.
+- `sumber`:
+  - `"llm"`: hasil Gemini.
+  - `"rule_based"`: Gemini gagal (API key kosong, timeout, kuota habis/HTTP 429, JSON tidak valid); hasil dari parser regex, `confidence` <= 0.7.
+  - `"pre_filter"`: pesan jelas bukan pesanan (pertanyaan/keluhan/lainnya) menurut intent model; Gemini tidak dipanggil, `daftar_barang` kosong.
 
-**Response `200 OK` (saat Gemini gagal di `ai-service`):**
-```json
-{
-  "berhasil": false,
-  "data": null,
-  "model_ai": "gemini-3.5-flash-lite",
-  "versi_prompt": "v1",
-  "latency_ms": 512,
-  "pesan_error": "GEMINI_API_KEY belum dikonfigurasi di ai-service."
-}
-```
-
-**Pemetaan Enum & Field di Backend Express:**
+**Pemetaan di Backend Express (`backend/src/lib/ai-service.ts`):**
 - `intent`:
   - `"pesanan_baru"` -> `PEMESANAN` (`"Pemesanan"`)
   - `"pertanyaan_produk"` -> `TANYA_PRODUK` (`"Tanya Produk"`)
   - `"keluhan"` -> `KELUHAN` (`"Keluhan"`)
   - `"lainnya"` -> `LAINNYA` (`"Lainnya"`)
-- `barang`: salah satu dari 8 produk master (`Kemeja PDH Organisasi`, `Jaket Angkatan`, `Vest`, `Kaos`, `Lanyard`, `ID Card`, `Plakat`, `Pin`) atau `null`.
-- `tugas` -> `extracted.customer`, `barang` -> `extracted.product`, `jumlah` -> `extracted.quantity`, `deadline` -> `extracted.deadline`, `harga` -> `extracted.unitPrice`, `pembayaran` -> `extracted.paymentStatus`, `catatan` -> `extracted.notes`.
-- `field_tidak_yakin` dipetakan ke label kolom Bahasa Indonesia di `uncertainFields`.
+- `nama_pelanggan` -> `extracted.customer`, `deadline` -> `extracted.deadline`, `confidence` -> `intentConfidence`, `model` -> `modelName`.
+- `daftar_barang[0].produk` -> `extracted.product`, `daftar_barang[0].jumlah` -> `extracted.quantity`, `daftar_barang[0].catatan` -> `extracted.notes`. Barang tambahan (`daftar_barang[1..]`) ditulis ke `extracted.notes` agar tidak hilang.
+- `daftar_barang[0].harga_satuan` -> `extracted.unitPrice` (string Rupiah, kosong jika tidak disebut → admin memakai harga master produk). Harga barang tambahan ikut ditulis di `extracted.notes`.
+- `status_pembayaran` -> `extracted.paymentStatus` (`"DP"` / `"Lunas"` / `""`; Frontend memakai `"Belum Bayar"` jika kosong).
+- `uncertainFields` dihitung backend untuk intent `PEMESANAN`: kolom Nama pemesan / Jenis produk / Jumlah (pcs) / Tenggat yang kosong, ditambah `"Status pembayaran (cek bukti transfer)"` setiap kali status pembayaran terisi dari chat (pengakuan pelanggan wajib diverifikasi admin).
 
-**Penanganan Kegagalan (Tanpa Fallback Lokal / Dummy):**
-- Jika `AI_SERVICE_URL` belum dikonfigurasi, `ai-service` tidak terjangkau/timeout, atau `berhasil=false`: Backend **tidak** memakai parser lokal/dummy, melainkan mencatat log berstatus `FAILED` (beserta `modelName` dan `errorMessage`) di tabel `ai_parse_logs` dan mengembalikan `503 AI_SERVICE_UNAVAILABLE` dengan pesan yang jelas ke Frontend.
+**Penanganan Kegagalan:**
+- `sumber="rule_based"` -> respons tetap `200` dengan `serviceMode: "fallback"` dan `serviceNotice` yang meminta admin memeriksa ulang seluruh kolom.
+- `AI_SERVICE_URL` belum dikonfigurasi, `ai-service` tidak terjangkau/timeout, respons non-2xx, atau respons tidak sesuai kontrak -> Backend mencatat log berstatus `FAILED` (beserta `modelName` dan `errorMessage`) di tabel `ai_parse_logs` dan mengembalikan `503 AI_SERVICE_UNAVAILABLE` dengan pesan yang jelas ke Frontend.
 
 ---
 
-## 4. Kontrak Backend Express <-> Tim Data Science (FastAPI)
+## 4. Kontrak Backend Express <-> Model Risiko (`ai-service` FastAPI)
 
-Konfigurasi env di backend: `DS_SERVICE_URL=https://<ds-service-host>`
+Model risiko keterlambatan (dibangun tim Data Science, artefak `ai-service/models/risk_model.joblib`)
+dilayani **ai-service yang sama** dengan AI Order Parsing. Tidak ada layanan/URL terpisah.
 
-### `POST {DS_SERVICE_URL}/risk-score`
-**Request (dikirim oleh Backend via Axios, timeout 5000ms):**
+Konfigurasi env di backend:
+- `AI_SERVICE_URL` (sama dengan bagian 3)
+- `RISK_SERVICE_TIMEOUT_MS=5000`
+- `RISK_STRICT_MODE=false` (jika `true`, kegagalan ai-service dibalas `503 AI_SERVICE_UNAVAILABLE` alih-alih memakai baseline)
+
+Implementasi client: `backend/src/lib/risk-service.ts` (`evaluateOrderRisk`).
+
+### `POST {AI_SERVICE_URL}/risk-score`
+**Request (dikirim oleh Backend via Axios):**
 ```json
 {
-  "status": "PRODUKSI",
-  "quantity": 60,
-  "remaining_qty": 48,
-  "deadline": "2026-12-12",
-  "estimated_duration_days": 11,
-  "estimated_remaining_days": 7,
-  "requires_embroidery": true,
-  "embroidery_batch_size": 12
+  "barang": "Jaket Angkatan",
+  "jumlah": 120,
+  "progres": "Diterima",
+  "estimasi_sisa_pengerjaan": 10,
+  "sisa_hari_deadline": 5
 }
 ```
+- `barang`: nama produk master (8 kategori resmi).
+- `progres`: `PENGAJUAN` -> `"Pengajuan"`, `DITERIMA` -> `"Diterima"`, `PRODUKSI` -> `"Produksi"`, `SELESAI` & `DIKIRIM` -> `"Selesai"`.
+- `estimasi_sisa_pengerjaan`: `order.estimatedRemainingDays` (hari).
+- `sisa_hari_deadline`: selisih hari (UTC) dari waktu penilaian ke `deadlineAt`; negatif jika sudah lewat.
 
 **Response `200 OK`:**
 ```json
 {
-  "score": 82,
-  "category": "TINGGI",
-  "reason": "Tenggat 4 hari lagi, sisa 48 pcs (4 proses bordir @12 pcs), estimasi sisa 7 hari.",
-  "model_version": "rf-delay-risk-v1.0"
+  "risk_score": 0.8786,
+  "level": "Tinggi",
+  "alasan": "Deadline tinggal 5 hari untuk 120 Jaket Angkatan, sedangkan estimasi sisa pengerjaan 10 hari (kekurangan 5 hari; status: Diterima).",
+  "model_version": "1.0.0",
+  "thresholds": { "sedang": 0.4, "tinggi": 0.7 },
+  "features_used": { "...": "..." }
 }
 ```
 
-**Ketentuan Nilai:**
-- `score`: integer `0`–`100`
-- `category`: `"RENDAH"` (`0–33`), `"SEDANG"` (`34–66`), `"TINGGI"` (`67–100`)
-- Setiap hasil penilaian disimpan ke tabel `risk_assessments` (beserta snapshot fitur & versi model) dan ditampilkan pada Dashboard, Antrean Prioritas, serta Detail Pesanan.
+**Pemetaan di Backend Express:**
+- `score` = `round(risk_score × 100)` (integer `0`–`100`).
+- `category`: `level` `"Rendah"`/`"Sedang"`/`"Tinggi"` -> `RENDAH`/`SEDANG`/`TINGGI` (ambang model: < 0.40 / 0.40–0.69 / ≥ 0.70).
+- `reason` = `alasan`; `modelVersion` = `"ai-risk-model-v<model_version>"`, `serviceMode: "live"`.
+- Jika ai-service melaporkan `model_version: "rule-based-fallback"` (artefak gagal dimuat): `serviceMode: "fallback"` dengan pemberitahuan.
+
+**Penanganan Kegagalan:**
+- `AI_SERVICE_URL` kosong, ai-service tidak aktif/timeout, atau input ditolak (mis. HTTP 422 produk di luar 8 kategori) ->
+  skor dihitung rumus baseline lokal `ds-baseline-v1` (`50 + 50 × (sisa_kerja − sisa_hari) / sisa_kerja`, kategori 0–33 / 34–66 / 67–100) dengan `serviceNotice` yang menjelaskan penyebabnya.
+- Setiap hasil penilaian disimpan ke tabel `risk_assessments` (beserta snapshot fitur & `modelVersion`) dan ditampilkan pada Dashboard, Antrean Prioritas, serta Detail Pesanan.
+- Badge Dashboard (`dsInsights.serviceMode`) bernilai `"live"` jika penilaian risiko terakhir berasal dari `ai-risk-model-*`.

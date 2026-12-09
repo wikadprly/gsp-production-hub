@@ -1,0 +1,16 @@
+id,text,expected_intent,case_type,notes
+EDGE-01,Kak kaos 50 pcs kena berapa? Kalau cocok minggu depan aku langsung fix order,pertanyaan_produk,ambigu,"Ada kata 'order' & jumlah, tapi niat utamanya masih tanya harga (belum fix pesan)"
+EDGE-02,"Min mau pesan jaket 40 pcs lagi dong, tapi tolong jangan kayak kemarin ya jahitannya kurang rapi",pesanan_baru,ambigu,Campur niat pesan baru dengan singgungan keluhan pesanan lama
+EDGE-03,"Kaos yg kmrn dtg kok sobek 2 biji, bisa ganti baru gak?",keluhan,ambigu,"Singkatan/slang WA berat + tanda tanya seperti pertanyaan, padahal komplain cacat"
+EDGE-04,mw psn kmj pdh 35 bji bwt tgl 12 bln dpn bs g min,pesanan_baru,ambigu,Typo dan singkatan ekstrem bahasa WA untuk niat pemesanan
+EDGE-05,Mas iso gawe kaos 60 pcs ra? Regane piro per bijine?,pertanyaan_produk,ambigu,Campuran bahasa Jawa-Indonesia (relevan UMKM Semarang) menanyakan harga & kemampuan produksi
+EDGE-06,"Kak pesanan PDH BEM yang kemarin kok belum ada kabar ya, sudah lewat 3 hari dari jadwal lho",keluhan,ambigu,"Bernada sopan dengan tanda tanya halus, namun substansinya komplain keterlambatan"
+EDGE-07,Min kalau lanyard 100 pcs jadi 2 hari bisa? Kalau bisa sekalian catat atas nama HIMA TI,pertanyaan_produk,ambigu,"Bersyarat ('kalau bisa'), belum pasti order sebelum konfirmasi kesanggupan deadline"
+EDGE-08,"Kak maaf banget, pesanan plakat kemarin kayaknya kita cancel dulu ya karena acara diundur",lainnya,ambigu,"Pembatalan pesanan (bukan pesanan baru, bukan tanya produk, bukan komplain kualitas)"
+EDGE-09,Kak jual sepatu futsal ukuran 42 gak?,lainnya,out_of_context,Bertanya produk di luar katalog konveksi GSP Apparel
+EDGE-10,p,lainnya,out_of_context,Chat 1 karakter tanpa informasi apa pun
+EDGE-11,??? 12345 !!!,lainnya,out_of_context,Tanda baca dan angka acak tanpa makna
+EDGE-12,BUTUH DANA CEPAT? Cair 10 juta dalam 3 menit bunga 0% hubungi wa.me/08123456789,lainnya,out_of_context,Pesan spam promosi pinjaman online
+EDGE-13,"Sudah saya transfer DP 50% lewat BCA ya kak, bukti transfer menyusul",lainnya,out_of_context,"Konfirmasi administrasi pembayaran, bukan pemesanan baru/pertanyaan/keluhan"
+EDGE-14,Maaf kak ini nomor bengkel motor dekat Undip bukan ya?,lainnya,out_of_context,Salah sambung di luar konteks usaha konveksi
+EDGE-15,"Good morning, do you offer international freight forwarding from Jakarta to Singapore?",lainnya,out_of_context,Bahasa Inggris dan topik logistik internasional di luar domain GSP Apparel

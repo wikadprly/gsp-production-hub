@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { env } from "../config/env";
 import { checkAiServiceHealth } from "../lib/ai-service";
 import { prisma } from "../lib/prisma";
 
@@ -18,7 +17,8 @@ router.get("/", async (_req, res, next) => {
       dependencies: {
         database: "connected",
         genAiService: aiHealth,
-        dataScienceService: env.dsServiceUrl ? "configured_fastapi" : "fallback_baseline",
+        // Model risiko dilayani ai-service yang sama (POST /risk-score); lihat genAiService.riskModelLoaded.
+        riskModel: aiHealth.riskModelLoaded ? "ai_service_model" : "fallback_baseline",
       },
     });
   } catch (err) {

@@ -22,9 +22,7 @@ services:
         sync: false
       - key: AI_SERVICE_TIMEOUT_MS
         value: "25000"
-      - key: DS_SERVICE_URL
-        sync: false
-      - key: DS_STRICT_MODE
+      - key: RISK_STRICT_MODE
         value: "false"
 
   - type: web

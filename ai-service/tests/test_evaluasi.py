@@ -1,78 +1,96 @@
-"""Tes untuk skrip kunci jawaban dan perhitungan metrik evaluasi."""
+"""Tests for ground-truth files & scripts/evaluate_parsing.py metrics."""
 
-import sys
-from datetime import date
+from __future__ import annotations
+
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from app.schemas.parse_order import Barang, HasilParsing
+from scripts.evaluate_parsing import (
+    FIELDS,
+    compute_metrics,
+    norm,
+    parse_args,
+    prediction_to_row,
+    run,
+    score_row,
+)
 
-from build_ground_truth import cari_barang, cari_deadline, cari_jumlah  # noqa: E402
-from evaluate_parsing import nilai  # noqa: E402
+DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "synthetic"
 
 
 @pytest.mark.parametrize(
-    "teks, harapan",
+    ("name", "rows"),
     [
-        ("pesan kaus sebanyak 180 buah", 180),
-        ("kebutuhannya 15 lusin", 180),
-        ("sejumlah 1 lusin. Paling lambat 29 Desember 2026", 12),
-        ("pesan sejumlah tiga puluh enam pcs vest", 36),
-        ("seratus buah kaos", 100),
-        ("dua ratus unit id card", 200),
-        ("delapan belas pcs", 18),
-        ("jumlahnya 24 unit", 24),
-        ("mau bikin jaket. Deadline 22/01/2026", None),
+        ("ground_truth_parsing", 3000),
+        ("sampel_evaluasi_150", 150),
+        ("sampel_tantangan_30", 30),
+        ("sampel_harga_pembayaran_20", 20),
     ],
 )
-def test_cari_jumlah(teks, harapan):
-    assert cari_jumlah(teks) == harapan
+def test_ground_truth_files(name, rows):
+    df = pd.read_csv(DATA_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+    assert len(df) == rows
+    assert {"id_chat", "chat", "tanggal_referensi", *FIELDS} <= set(df.columns)
+    assert df["id_chat"].is_unique
 
 
-@pytest.mark.parametrize(
-    "teks, harapan",
-    [
-        ("target 20 September 2026", date(2026, 9, 20)),
-        ("tanggal 18/04/2026", date(2026, 4, 18)),
-        ("paling lambat 14-09-2026", date(2026, 9, 14)),
-        ("deadline 2026-11-16 ya", date(2026, 11, 16)),
-        ("secepatnya ya kak", None),
-    ],
-)
-def test_cari_deadline(teks, harapan):
-    assert cari_deadline(teks) == harapan
+def test_norm():
+    assert norm(" BEM  Nirmala ") == "bem nirmala"
+    assert norm(180.0) == "180"
+    assert norm(None) == norm(float("nan")) == norm("") == ""
 
 
-def test_cari_barang_sinonim():
-    assert cari_barang("rompi vest untuk panitia") == ["Vest"]
-    assert cari_barang("kartu ID panitia") == ["ID Card"]
-    assert cari_barang("kemeja PDH organisasi") == ["Kemeja PDH Organisasi"]
-    assert cari_barang("buat pesanan 8 unit") == []
+def test_prediction_to_row_multi_item():
+    res = HasilParsing(
+        intent="pesanan_baru",
+        nama_pelanggan="HIMA ELEKTRO",
+        daftar_barang=[
+            Barang(produk="Kaos", jumlah=50, harga_satuan=50000),
+            Barang(produk="Lanyard", jumlah=50, harga_satuan=10000),
+        ],
+        deadline="2026-04-10",
+        status_pembayaran="DP",
+        raw_text="x",
+        confidence=0.9,
+    )
+    row = prediction_to_row(res)
+    assert row["produk"] == "Kaos|Lanyard"
+    assert row["jumlah"] == "50|50"
+    assert row["satuan"] == ""
+    assert row["harga_satuan"] == "50000|10000"
+    assert row["status_pembayaran"] == "DP"
+    assert prediction_to_row(None)["intent"] == ""
 
 
-def test_metrik_evaluasi():
-    kosong = dict(harga=None, pembayaran=None)
-    gt = pd.DataFrame([
-        dict(id_chat=1, intent="pesanan_baru", tugas="BEM NIRMALA", barang="Kaos", jumlah=180,
-             deadline="2026-09-20", **kosong),
-        dict(id_chat=2, intent="pesanan_baru", tugas=None, barang=None, jumlah=50,
-             deadline="2026-07-08", **kosong),
+def test_score_and_metrics():
+    gt = {"intent": "pesanan_baru", "nama_pelanggan": "", "produk": "Kaos",
+          "jumlah": "10", "satuan": "pcs", "deadline": "",
+          "harga_satuan": "", "status_pembayaran": ""}
+    pred = {**gt, "nama_pelanggan": "HALU"}
+    ok = score_row(gt, pred)
+    assert ok["nama_pelanggan"] is False and ok["produk"] is True
+
+    df = pd.DataFrame([
+        {**{f"gt_{f}": gt[f] for f in FIELDS}, **{f"pred_{f}": pred[f] for f in FIELDS},
+         **{f"ok_{f}": ok[f] for f in FIELDS}, "error": ""},
+        {**{f"gt_{f}": gt[f] for f in FIELDS}, **{f"pred_{f}": gt[f] for f in FIELDS},
+         **{f"ok_{f}": True for f in FIELDS}, "error": ""},
     ])
-    pred = pd.DataFrame([
-        # benar semua; nama beda huruf besar/kecil tetap dihitung benar
-        dict(id_chat=1, berhasil=True, latency_ms=100, intent="pesanan_baru", tugas="Bem Nirmala",
-             barang="Kaos", jumlah=180, deadline="2026-09-20", **kosong),
-        # mengarang barang yang tidak disebut di chat -> halusinasi
-        dict(id_chat=2, berhasil=True, latency_ms=300, intent="pesanan_baru", tugas=None,
-             barang="Kaos", jumlah=50, deadline="2026-07-08", **kosong),
-    ])
-    m = nilai(gt, pred)
-    assert m["tingkat_berhasil"] == 1.0
-    assert m["akurasi_tugas"] == 1.0
-    assert m["akurasi_barang"] == 0.5
+    m = compute_metrics(df, [10.0, 20.0])
+    assert m["acc_nama_pelanggan"] == 0.5
+    assert m["halusinasi_nama_pelanggan"] == 1
     assert m["exact_match"] == 0.5
-    # field kosong di kunci jawaban: baris1 harga,pembayaran (2) + baris2 tugas,barang,harga,pembayaran (4) = 6
-    assert m["tingkat_halusinasi"] == pytest.approx(1 / 6)
-    assert m["latency_rata_ms"] == 200
+    assert m["error_rate"] == 0.0
+    assert m["latency_p50_ms"] == 20.0
+
+
+@pytest.mark.anyio
+async def test_rule_based_baseline_regression():
+    """Fallback rule-based harus tetap akurat pada sampel evaluasi (tanpa API key)."""
+    _, metrics = await run(parse_args(["--provider", "rule"]))
+    assert metrics["n"] == 150
+    assert metrics["exact_match"] >= 0.95
+    assert metrics["error_rate"] == 0.0

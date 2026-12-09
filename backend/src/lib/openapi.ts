@@ -10,7 +10,7 @@ export const openApiSpec = {
     { url: "/api/v1", description: "Version 1 REST API" },
   ],
   paths: {
-    "/health": { get: { summary: "Health check backend, PostgreSQL, dan status layanan AI/DS" } },
+    "/health": { get: { summary: "Health check backend, PostgreSQL, dan status ai-service (parsing & model risiko)" } },
     "/auth/login": { post: { summary: "Login admin (set httpOnly cookie + return Bearer token)" } },
     "/auth/logout": { post: { summary: "Logout admin dan hapus sesi cookie" } },
     "/auth/me": { get: { summary: "Ambil profil admin yang sedang login" } },
@@ -23,7 +23,7 @@ export const openApiSpec = {
     },
     "/orders": {
       get: { summary: "Daftar pesanan dengan pencarian, filter status/tenggat, sorting, dan paginasi" },
-      post: { summary: "Buat pesanan baru (validasi Joi + evaluasi risiko Data Science)" },
+      post: { summary: "Buat pesanan baru (validasi Joi + evaluasi risiko model ai-service)" },
     },
     "/orders/{id}": {
       get: { summary: "Detail lengkap pesanan beserta rincian per orang, riwayat status, dan riwayat risiko" },
@@ -31,13 +31,13 @@ export const openApiSpec = {
       delete: { summary: "Hapus pesanan beserta relasi detail & riwayatnya" },
     },
     "/orders/{id}/status": {
-      patch: { summary: "Perbarui tahap status produksi & hitung ulang skor risiko Data Science" },
+      patch: { summary: "Perbarui tahap status produksi & hitung ulang skor risiko (model ai-service)" },
     },
     "/orders/{id}/items": {
       put: { summary: "Simpan ulang daftar rincian per orang (nama, ukuran, lengan, name tag, logo)" },
     },
     "/orders/{id}/risk/reassess": {
-      post: { summary: "Hitung ulang skor risiko keterlambatan via layanan Data Science & simpan riwayat" },
+      post: { summary: "Hitung ulang skor risiko keterlambatan via model risiko ai-service & simpan riwayat" },
     },
     "/ai/parse": {
       post: { summary: "Klasifikasi intent & ekstraksi pesanan via Backend Gen AI + simpan ke ai_parse_logs" },

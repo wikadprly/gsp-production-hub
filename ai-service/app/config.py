@@ -1,51 +1,41 @@
-import logging
-from functools import lru_cache
-from pathlib import Path
+"""Application settings loaded from environment / .env file."""
 
-from pydantic import field_validator
+from __future__ import annotations
+
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-BASE_DIR = Path(__file__).resolve().parent.parent  # folder ai-service/
-# Gemini menolak batas waktu di bawah 10 detik ("Minimum allowed deadline is 10s").
-MIN_GEMINI_TIMEOUT_MS = 10000
-
-logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
+    """Centralised configuration — values come from env vars or `.env`."""
+
     model_config = SettingsConfigDict(
-        env_file=BASE_DIR / ".env",
+        env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash"
-    gemini_timeout_ms: int = 10000
-    prompt_version: str = "v1"
-    model_path: str = "models/risk_model.joblib"
-    allowed_origins: str = "http://localhost:4000,http://localhost:5173"
+    APP_ENV: Literal["development", "staging", "production"] = "development"
+    LOG_LEVEL: str = "INFO"
+    PORT: int = 8000
 
-    @field_validator("gemini_timeout_ms")
-    @classmethod
-    def _min_timeout(cls, v: int) -> int:
-        if v < MIN_GEMINI_TIMEOUT_MS:
-            logger.warning(
-                "GEMINI_TIMEOUT_MS=%s di bawah minimum Gemini, dinaikkan ke %s.", v, MIN_GEMINI_TIMEOUT_MS
-            )
-            return MIN_GEMINI_TIMEOUT_MS
-        return v
+    ALLOWED_ORIGINS: str = "http://localhost:3000"
 
-    @property
-    def origins(self) -> list[str]:
-        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    LLM_TEMPERATURE: float = 0.1
+    LLM_TIMEOUT_SECONDS: float = 20.0
+    # Retry otomatis untuk error sementara Gemini (HTTP 500/502/503/504), di dalam batas
+    # LLM_TIMEOUT_SECONDS yang sama. Error permanen (401/403/429/400) tidak di-retry.
+    LLM_MAX_RETRIES: int = 2
+    LLM_RETRY_BACKOFF_SECONDS: float = 1.0
+    # Versi system prompt di app/prompts/parse_order_<versi>.txt
+    PARSER_PROMPT_VERSION: str = "v3"
 
     @property
-    def model_file(self) -> Path:
-        path = Path(self.model_path)
-        return path if path.is_absolute() else BASE_DIR / path
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
 
 
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
+settings = Settings()

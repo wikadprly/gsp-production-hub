@@ -3,8 +3,9 @@ import { MessageIntent, OrderStatus, RiskCategory } from "@prisma/client";
 import { env } from "../config/env";
 import {
   buildDsRecommendations,
+  isAiRiskModelVersion,
   WEEKLY_EMBROIDERY_CAPACITY_BATCHES,
-} from "../lib/ds-service";
+} from "../lib/risk-service";
 import { mapOrderListItem, orderListInclude } from "../lib/order-mapper";
 import { prisma } from "../lib/prisma";
 import type { DashboardResponse } from "../lib/types";
@@ -145,10 +146,12 @@ router.get("/", requireAdmin, async (_req, res, next) => {
       },
       dsInsights: {
         modelVersion: latestRiskAssessment?.modelVersion || "ds-baseline-v1",
-        serviceMode: env.dsServiceUrl ? "live" : "fallback",
-        serviceNotice: env.dsServiceUrl
+        serviceMode: isAiRiskModelVersion(latestRiskAssessment?.modelVersion) ? "live" : "fallback",
+        serviceNotice: isAiRiskModelVersion(latestRiskAssessment?.modelVersion)
           ? null
-          : "Prediksi risiko menggunakan model baseline Data Science lokal (ds-baseline-v1).",
+          : env.aiServiceUrl
+            ? "Penilaian risiko terakhir memakai rumus baseline lokal (ds-baseline-v1) karena model risiko ai-service tidak dapat diakses. Klik 'Hitung ulang risiko' setelah ai-service aktif."
+            : "Prediksi risiko memakai rumus baseline lokal (ds-baseline-v1). Atur AI_SERVICE_URL untuk memakai model risiko ai-service.",
         riskDistribution: {
           rendah: lowRiskCount,
           sedang: mediumRiskCount,

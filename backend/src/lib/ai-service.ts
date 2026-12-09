@@ -5,35 +5,47 @@ import { AppError, serviceUnavailable } from "./http-error";
 import { INTENT_TO_LABEL } from "./order-mapper";
 import type { DetailRow, MessageIntentLabel, ServiceMode } from "./types";
 
+/*
+ * Kontrak FastAPI `ai-service` (lihat ai-service/app/schemas/parse_order.py):
+ *   POST /parse-order  { raw_text, tanggal_referensi? }  ->  HasilParsing
+ *   GET  /health       -> { llm_configured, llm_model, parser_prompt_version, ... }
+ */
+
 type AiServiceIntent = "pesanan_baru" | "pertanyaan_produk" | "keluhan" | "lainnya";
 
-type AiServiceParsedData = {
-  intent: AiServiceIntent;
-  tugas: string | null;
-  barang: string | null;
+/** Asal hasil parsing: Gemini, parser rule-based (fallback), atau pre-filter intent model. */
+type AiServiceSumber = "llm" | "rule_based" | "pre_filter";
+
+type AiServiceBarang = {
+  produk: string | null;
   jumlah: number | null;
-  deadline: string | null;
-  harga: number | null;
-  pembayaran: "DP" | "Lunas" | null;
+  satuan: string | null;
   catatan: string | null;
-  field_tidak_yakin: string[];
+  /** Harga per pcs (Rupiah) yang disebut pelanggan; saran AI. */
+  harga_satuan?: number | null;
 };
 
 type AiServiceParseOrderResponse = {
-  berhasil: boolean;
-  data: AiServiceParsedData | null;
-  model_ai: string;
-  versi_prompt: string;
-  latency_ms: number;
-  pesan_error: string | null;
+  intent: AiServiceIntent;
+  nama_pelanggan: string | null;
+  daftar_barang: AiServiceBarang[];
+  deadline: string | null;
+  /** Pengakuan pelanggan soal pembayaran; admin tetap memverifikasi bukti transfer. */
+  status_pembayaran?: "DP" | "Lunas" | null;
+  raw_text: string;
+  confidence: number;
+  sumber: AiServiceSumber;
+  model: string | null;
 };
 
 type AiServiceHealthResponse = {
   status?: string;
-  gemini_configured?: boolean;
-  gemini_model?: string;
-  prompt_version?: string;
+  llm_configured?: boolean;
+  llm_model?: string;
+  parser_prompt_version?: string;
+  intent_model_loaded?: boolean;
   risk_model_loaded?: boolean;
+  risk_model_version?: string;
 };
 
 export type AiServiceHealthStatus = {
@@ -42,6 +54,9 @@ export type AiServiceHealthStatus = {
   geminiConfigured?: boolean;
   geminiModel?: string;
   promptVersion?: string;
+  intentModelLoaded?: boolean;
+  riskModelLoaded?: boolean;
+  riskModelVersion?: string;
   detail?: string;
 };
 
@@ -93,14 +108,14 @@ const INTENT_MAP: Record<AiServiceIntent, MessageIntent> = {
   lainnya: MessageIntent.LAINNYA,
 };
 
-const UNCERTAIN_FIELD_LABELS: Record<string, string> = {
-  tugas: "Nama pemesan",
-  barang: "Jenis produk",
-  jumlah: "Jumlah (pcs)",
-  deadline: "Tenggat",
-  harga: "Harga per pcs",
-  pembayaran: "Status pembayaran",
-};
+const PAYMENT_CHECK_LABEL = "Status pembayaran (cek bukti transfer)";
+
+const RULE_BASED_NOTICE =
+  "Gemini sedang tidak tersedia (API key kosong, timeout, atau kuota habis). Hasil berasal dari parser cadangan rule-based — periksa kembali seluruh kolom sebelum menyimpan.";
+
+// Versi prompt tidak ikut dalam respons /parse-order; ambil dari /health dan simpan sebentar.
+const PROMPT_VERSION_TTL_MS = 5 * 60 * 1000;
+let promptVersionCache: { value: string | null; fetchedAt: number } | null = null;
 
 function todayIso(): string {
   const now = new Date();
@@ -110,25 +125,29 @@ function todayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
-function mapSourceChannelToSumber(sourceChannel: OrderChannel): "whatsapp" | "excel" {
-  return sourceChannel === OrderChannel.EXCEL ? "excel" : "whatsapp";
+function cleanText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
-function mapUncertainFields(rawFields: unknown): string[] {
-  if (!Array.isArray(rawFields)) return [];
-  const seen = new Set<string>();
-  const labels: string[] = [];
-  for (const item of rawFields) {
-    if (typeof item !== "string") continue;
-    const key = item.trim();
-    if (!key) continue;
-    const label = UNCERTAIN_FIELD_LABELS[key] ?? key;
-    if (!seen.has(label)) {
-      seen.add(label);
-      labels.push(label);
-    }
+function describeItem(item: AiServiceBarang): string {
+  const qty = typeof item.jumlah === "number" ? `${item.jumlah} ${item.satuan || "pcs"} ` : "";
+  const extras = [cleanText(item.catatan)];
+  if (typeof item.harga_satuan === "number" && item.harga_satuan > 0) {
+    extras.push(`Rp${item.harga_satuan.toLocaleString("id-ID")}/pcs`);
   }
-  return labels;
+  const detail = extras.filter(Boolean).join(", ");
+  return `${qty}${cleanText(item.produk) || "barang lain"}${detail ? ` (${detail})` : ""}`;
+}
+
+/** Barang pertama mengisi kolom produk/jumlah; barang tambahan dicatat agar tidak hilang. */
+function buildNotes(items: AiServiceBarang[]): string {
+  const notes: string[] = [];
+  const firstNote = items[0] ? cleanText(items[0].catatan) : "";
+  if (firstNote) notes.push(/[.!?]$/.test(firstNote) ? firstNote : `${firstNote}.`);
+  if (items.length > 1) {
+    notes.push(`Barang lain dalam pesan: ${items.slice(1).map(describeItem).join("; ")}.`);
+  }
+  return notes.join(" ");
 }
 
 function buildSummary(intentCode: MessageIntent, uncertainFields: string[]): string {
@@ -156,12 +175,17 @@ function formatAxiosFailure(err: unknown): string {
       return "koneksi ditolak — pastikan server FastAPI ai-service sedang berjalan";
     }
     if (err.response?.status) {
-      const bodyDetail =
-        typeof err.response.data === "object" && err.response.data !== null
-          ? (err.response.data as { detail?: unknown; pesan_error?: unknown }).pesan_error ??
-            (err.response.data as { detail?: unknown }).detail
-          : null;
-      const detailText = typeof bodyDetail === "string" ? `: ${bodyDetail}` : "";
+      const body = err.response.data as { detail?: unknown } | null;
+      const detail = body && typeof body === "object" ? body.detail : null;
+      const detailText =
+        typeof detail === "string"
+          ? `: ${detail}`
+          : Array.isArray(detail)
+            ? `: ${detail
+                .map((d) => (d && typeof d === "object" ? (d as { msg?: string }).msg : ""))
+                .filter(Boolean)
+                .join("; ")}`
+            : "";
       return `HTTP ${err.response.status}${detailText}`;
     }
     return err.message;
@@ -172,11 +196,28 @@ function formatAxiosFailure(err: unknown): string {
   return "gangguan tidak terduga";
 }
 
+function isValidPayload(payload: unknown): payload is AiServiceParseOrderResponse {
+  if (!payload || typeof payload !== "object") return false;
+  const p = payload as Partial<AiServiceParseOrderResponse>;
+  return typeof p.intent === "string" && Array.isArray(p.daftar_barang);
+}
+
+async function getPromptVersion(): Promise<string | null> {
+  const now = Date.now();
+  if (promptVersionCache && now - promptVersionCache.fetchedAt < PROMPT_VERSION_TTL_MS) {
+    return promptVersionCache.value;
+  }
+  const health = await checkAiServiceHealth();
+  const value = health.promptVersion ?? null;
+  promptVersionCache = { value, fetchedAt: now };
+  return value;
+}
+
 /**
  * Mengakses layanan Generative AI (FastAPI `ai-service`) MELALUI BACKEND menggunakan Axios.
- * Tidak menggunakan parser lokal, template, ataupun data dummy: bila layanan AI belum
- * dikonfigurasi, tidak terjangkau, atau mengembalikan `berhasil=false`, backend mengembalikan
- * HTTP 503 terstruktur dan mencatat status FAILED pada tabel `ai_parse_logs`.
+ * Fallback saat Gemini gagal ditangani di ai-service (`sumber="rule_based"`) dan ditandai
+ * `serviceMode="fallback"` di sini. Bila ai-service sendiri tidak terjangkau atau
+ * responsnya tidak sesuai kontrak, backend mengembalikan HTTP 503 terstruktur.
  */
 export async function parseOrderWithAi(params: {
   text: string;
@@ -190,18 +231,14 @@ export async function parseOrderWithAi(params: {
     );
   }
 
-  const tanggalPesan = params.orderDate || todayIso();
-  const sumber = mapSourceChannelToSumber(params.sourceChannel);
+  const tanggalReferensi = params.orderDate || todayIso();
+  const startedAt = Date.now();
 
-  let payload: AiServiceParseOrderResponse;
+  let payload: unknown;
   try {
     const response = await axios.post<AiServiceParseOrderResponse>(
       `${env.aiServiceUrl}/parse-order`,
-      {
-        teks: params.text,
-        sumber,
-        tanggal_pesan: tanggalPesan,
-      },
+      { raw_text: params.text, tanggal_referensi: tanggalReferensi },
       {
         timeout: env.aiServiceTimeoutMs,
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -209,68 +246,81 @@ export async function parseOrderWithAi(params: {
     );
     payload = response.data;
   } catch (err) {
-    const detail = formatAxiosFailure(err);
     throw new AiServiceError(
-      `Layanan Generative AI tidak dapat dihubungi (${detail}). Silakan coba lagi atau gunakan formulir input manual.`,
-      { modelName: "ai-service-unreachable" },
+      `Layanan Generative AI tidak dapat dihubungi (${formatAxiosFailure(err)}). Silakan coba lagi atau gunakan formulir input manual.`,
+      { modelName: "ai-service-unreachable", latencyMs: Date.now() - startedAt },
     );
   }
+  const latencyMs = Date.now() - startedAt;
 
-  if (!payload || typeof payload.berhasil !== "boolean") {
+  if (!isValidPayload(payload)) {
     throw new AiServiceError(
       "Respons dari layanan Generative AI tidak sesuai kontrak API yang disepakati.",
-      { modelName: "ai-service-invalid-response" },
+      { modelName: "ai-service-invalid-response", latencyMs },
     );
   }
 
-  if (!payload.berhasil || !payload.data) {
-    const reason =
-      payload.pesan_error?.trim() ||
-      "Layanan Generative AI gagal memproses pesan. Silakan coba lagi atau gunakan input manual.";
-    throw new AiServiceError(reason, {
-      modelName: payload.model_ai || "ai-service-error",
-      promptVersion: payload.versi_prompt || null,
-      latencyMs: typeof payload.latency_ms === "number" ? payload.latency_ms : null,
-    });
-  }
-
-  const data = payload.data;
-  const intentCode = INTENT_MAP[data.intent];
+  const modelName = payload.model || "ai-service";
+  const intentCode = INTENT_MAP[payload.intent];
   if (!intentCode) {
     throw new AiServiceError(
-      `Intent '${String(data.intent)}' dari layanan Generative AI tidak dikenali.`,
-      {
-        modelName: payload.model_ai || "ai-service-invalid-intent",
-        promptVersion: payload.versi_prompt || null,
-        latencyMs: typeof payload.latency_ms === "number" ? payload.latency_ms : null,
-      },
+      `Intent '${String(payload.intent)}' dari layanan Generative AI tidak dikenali.`,
+      { modelName, latencyMs },
     );
   }
 
-  const uncertainFields = mapUncertainFields(data.field_tidak_yakin);
+  const isOrder = intentCode === MessageIntent.PEMESANAN;
+  const items = isOrder ? payload.daftar_barang : [];
+  const firstItem = items[0];
+
+  const customer = cleanText(payload.nama_pelanggan);
+  const product = cleanText(firstItem?.produk);
+  const quantity = typeof firstItem?.jumlah === "number" ? String(firstItem.jumlah) : "";
+  const deadline = cleanText(payload.deadline);
+  const unitPrice =
+    typeof firstItem?.harga_satuan === "number" && firstItem.harga_satuan > 0
+      ? String(firstItem.harga_satuan)
+      : "";
   const paymentStatus: "" | "DP" | "Lunas" =
-    data.pembayaran === "DP" || data.pembayaran === "Lunas" ? data.pembayaran : "";
+    isOrder && (payload.status_pembayaran === "DP" || payload.status_pembayaran === "Lunas")
+      ? payload.status_pembayaran
+      : "";
+
+  const uncertainFields: string[] = [];
+  if (isOrder) {
+    if (!customer) uncertainFields.push("Nama pemesan");
+    if (!product) uncertainFields.push("Jenis produk");
+    if (!quantity) uncertainFields.push("Jumlah (pcs)");
+    if (!deadline) uncertainFields.push("Tenggat");
+    // Status bayar dari chat hanya pengakuan pelanggan — selalu minta admin memverifikasi.
+    if (paymentStatus) uncertainFields.push(PAYMENT_CHECK_LABEL);
+  }
+
+  const isFallback = payload.sumber === "rule_based";
+  // pre_filter tidak memakai prompt; versi prompt hanya relevan bila Gemini dipanggil.
+  const promptVersion = payload.sumber === "llm" ? await getPromptVersion().catch(() => null) : null;
 
   return {
     intentCode,
     intent: INTENT_TO_LABEL[intentCode],
-    intentConfidence: null,
-    modelName: payload.model_ai || "ai-service",
-    promptVersion: payload.versi_prompt || null,
-    latencyMs: typeof payload.latency_ms === "number" ? payload.latency_ms : null,
-    serviceMode: "live",
-    serviceNotice: null,
-    needsReview: intentCode === MessageIntent.PEMESANAN,
+    intentConfidence: typeof payload.confidence === "number" ? payload.confidence : null,
+    modelName,
+    promptVersion,
+    latencyMs,
+    serviceMode: isFallback ? "fallback" : "live",
+    serviceNotice: isFallback ? RULE_BASED_NOTICE : null,
+    needsReview: isOrder,
     summary: buildSummary(intentCode, uncertainFields),
     extracted: {
-      customer: data.tugas?.trim() || "",
-      product: data.barang?.trim() || "",
-      quantity: typeof data.jumlah === "number" ? String(data.jumlah) : "",
-      received: tanggalPesan,
-      deadline: data.deadline?.trim() || "",
-      unitPrice: typeof data.harga === "number" ? String(data.harga) : "",
+      customer,
+      product,
+      quantity,
+      received: tanggalReferensi,
+      deadline,
+      // Kosong bila tidak disebut di chat → admin mengisi dari harga master produk.
+      unitPrice,
       paymentStatus,
-      notes: data.catatan?.trim() || "",
+      notes: buildNotes(items),
     },
     details: [],
     uncertainFields,
@@ -292,16 +342,19 @@ export async function checkAiServiceHealth(): Promise<AiServiceHealthStatus> {
       headers: { Accept: "application/json" },
     });
     const data = response.data || {};
-    const geminiConfigured = Boolean(data.gemini_configured);
+    const geminiConfigured = Boolean(data.llm_configured);
     return {
       status: geminiConfigured ? "connected" : "degraded",
       urlConfigured: true,
       geminiConfigured,
-      geminiModel: data.gemini_model,
-      promptVersion: data.prompt_version,
+      geminiModel: data.llm_model,
+      promptVersion: data.parser_prompt_version,
+      intentModelLoaded: data.intent_model_loaded,
+      riskModelLoaded: data.risk_model_loaded,
+      riskModelVersion: data.risk_model_version,
       detail: geminiConfigured
         ? undefined
-        : "ai-service aktif tetapi GEMINI_API_KEY belum dikonfigurasi.",
+        : "ai-service aktif tetapi GEMINI_API_KEY belum dikonfigurasi (parsing memakai rule-based).",
     };
   } catch (err) {
     return {

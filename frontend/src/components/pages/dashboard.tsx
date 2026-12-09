@@ -179,7 +179,7 @@ export function Dashboard({
               </p>
             </div>
             <span className={`ds-mode-badge mode-${dsInsights.serviceMode}`}>
-              {dsInsights.serviceMode === "live" ? "DS API Live" : "Baseline Model"}
+              {dsInsights.serviceMode === "live" ? "Model AI Live" : "Baseline Model"}
             </span>
           </div>
 

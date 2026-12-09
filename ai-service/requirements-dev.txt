@@ -1,6 +1,0 @@
-# Library tambahan untuk menjalankan notebooks/Evaluasi_Parsing.ipynb (tidak dipakai saat deploy)
--r requirements.txt
-matplotlib
-ipykernel
-nbformat
-nbclient

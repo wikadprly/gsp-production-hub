@@ -270,7 +270,7 @@ backend/                      # Decoupled Express REST API (/api/v1/*)
     seed.ts                   # Seed admin, 8 produk master, dan data pesanan sintetis
   src/
     config/env.ts
-    lib/                      # prisma, auth, password, order-mapper, ai-service (Axios), ds-service (Axios), openapi
+    lib/                      # prisma, auth, password, order-mapper, ai-service (Axios: parsing), risk-service (Axios: model risiko ai-service), openapi
     middlewares/              # requireAdmin, Joi validateBody/validateQuery, centralized errorHandler
     validators/schemas.ts     # Schema validation menggunakan Joi
     routes/                   # health, auth, products, dashboard, queue, orders, ai
