@@ -17,6 +17,7 @@ const ACTIVE_STATUSES: OrderStatus[] = [
   OrderStatus.PENGAJUAN,
   OrderStatus.DITERIMA,
   OrderStatus.PRODUKSI,
+  OrderStatus.DIKIRIM_SEBAGIAN,
 ];
 
 router.get("/", requireAdmin, validateQuery(queueQuerySchema), async (req, res, next) => {

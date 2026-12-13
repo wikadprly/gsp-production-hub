@@ -110,11 +110,7 @@ export function AiPasteForm({
         {standalone && steps}
         <div className="ai-loading">
           <span className="spinner" />
-          <h3>Sedang memproses pesan...</h3>
-          <p>
-            Mengenali jenis pesan serta mengambil data pemesan, produk, jumlah, tenggat, dan rincian
-            secara otomatis.
-          </p>
+          <h3>Memproses pesan...</h3>
         </div>
       </>
     );
@@ -232,29 +228,12 @@ export function AiPasteForm({
             <div className="review-warning">
               <Icon name="bell" />
               <div>
-                <b>Hasil AI belum disimpan sebagai pesanan. Periksa dan koreksi sebelum menyimpan.</b>
-                <p>
-                  AI dapat membuat kesalahan.
+                <b>
+                  Periksa sebelum menyimpan
                   {parsed.uncertainFields.length > 0
-                    ? ` Kolom yang perlu dilengkapi: ${parsed.uncertainFields.join(", ")}.`
-                    : " Pastikan seluruh data sudah sesuai sebelum klik Simpan Pesanan."}
-                </p>
-              </div>
-            </div>
-            <div className="ai-result-head">
-              <span>
-                <Icon name="spark" />
-                Hasil rapikan AI
-              </span>
-              {parsed.uncertainFields.length > 0 && (
-                <span className="uncertain-tag">Perlu dicek</span>
-              )}
-            </div>
-            <div className="ai-section-title">
-              <span>1</span>
-              <div>
-                <b>Data Pesanan</b>
-                <small>Periksa pemesan, produk, jumlah, tenggat, dan tautan desain.</small>
+                    ? ` · Perlu dicek: ${parsed.uncertainFields.join(", ")}`
+                    : ""}
+                </b>
               </div>
             </div>
             <OrderForm
@@ -286,18 +265,6 @@ export function AiPasteForm({
   return (
     <div className="paste-area">
       {standalone && steps}
-      <div className="ai-info">
-        <span>
-          <Icon name="spark" />
-        </span>
-        <div>
-          <b>Ubah pesan menjadi data pesanan secara otomatis</b>
-          <p>
-            Tempel pesan dari WhatsApp, Instagram, atau baris Excel/CSV. Data akan diambil otomatis
-            agar dapat Anda tinjau sebelum disimpan.
-          </p>
-        </div>
-      </div>
       {standalone && (
         <div className="example-links-row">
           {EXAMPLE_MESSAGES.map((example) => (

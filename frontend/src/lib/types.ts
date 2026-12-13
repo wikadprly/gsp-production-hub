@@ -1,9 +1,64 @@
-export type Status = "Pengajuan" | "Diterima" | "Produksi" | "Selesai" | "Dikirim";
+export type Status =
+  | "Pengajuan"
+  | "Diterima"
+  | "Produksi"
+  | "Selesai"
+  | "Dikirim Sebagian"
+  | "Dikirim";
 export type Risk = "Rendah" | "Sedang" | "Tinggi";
 export type PaymentStatusLabel = "Belum Bayar" | "DP" | "Lunas";
 export type MessageIntentLabel = "Pemesanan" | "Tanya Produk" | "Keluhan" | "Lainnya";
 export type ServiceMode = "live" | "fallback";
-export type Page = "dashboard" | "orders" | "finance" | "add" | "ai" | "detail" | "queue";
+export type Page =
+  | "dashboard"
+  | "orders"
+  | "customers"
+  | "customerDetail"
+  | "finance"
+  | "add"
+  | "ai"
+  | "detail"
+  | "queue";
+
+export type CustomerItem = {
+  id: string;
+  customerCode: string;
+  name: string;
+  organization: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  notes: string | null;
+  ordersCount: number;
+  activeOrdersCount: number;
+  totalQuantity: number;
+  totalSpent: number;
+  isRepeatCustomer: boolean;
+  lastOrderAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CustomersListResponse = {
+  items: CustomerItem[];
+  total: number;
+  repeatTotal: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type OrderShipmentItem = {
+  id: string;
+  batchNumber: number;
+  quantity: number;
+  shippedAt: string;
+  recipientName: string | null;
+  courier: string | null;
+  trackingNumber: string | null;
+  notes: string | null;
+  createdAt: string;
+};
 
 export type AuthUser = {
   id: string;
@@ -73,6 +128,8 @@ export type Order = {
   id: string;
   dbId?: string;
   taskName: string;
+  customerId: string;
+  customerCode?: string;
   customer: string;
   customerContact?: string | null;
   product: string;
@@ -83,6 +140,9 @@ export type Order = {
   paymentStatus: PaymentStatusLabel;
   quantity: number;
   remaining: number;
+  shippedQty: number;
+  remainingShipment: number;
+  allowPartialDelivery: boolean;
   received: string;
   deadline: string;
   estimatedDurationDays: number;
@@ -97,7 +157,9 @@ export type Order = {
   notes?: string;
   detailsCount: number;
   completedCount: number;
+  shipmentsCount: number;
   details: DetailRow[];
+  shipments: OrderShipmentItem[];
   history: OrderHistoryItem[];
   riskHistory?: RiskAssessmentItem[];
   finance?: FinanceData;
@@ -119,11 +181,15 @@ export type DashboardResponse = {
     diterima: number;
     produksi: number;
     selesai: number;
+    dikirimSebagian: number;
     dikirim: number;
     approaching: number;
     overdue: number;
     workingPcs: number;
+    remainingShipmentPcs: number;
     embroideryProcesses: number;
+    totalCustomers: number;
+    repeatCustomers: number;
   };
   priorityOrders: Order[];
   intentSummary: Record<MessageIntentLabel, number>;
@@ -218,4 +284,84 @@ export type AiLogsListResponse = {
   page: number;
   pageSize: number;
   totalPages: number;
+};
+
+export type WhatsappMessageItem = {
+  id: string;
+  waMessageId: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  orderId: string | null;
+  orderCode: string | null;
+  aiParseLogId: string | null;
+  phoneNumber: string;
+  senderName: string | null;
+  direction: "INBOUND" | "OUTBOUND";
+  body: string;
+  intent: MessageIntentLabel | null;
+  intentCode: "PEMESANAN" | "TANYA_PRODUK" | "KELUHAN" | "LAINNYA" | null;
+  intentConfidence: number | null;
+  isAutoReply: boolean;
+  handoffRequired: boolean;
+  deliveryStatus: "RECEIVED" | "SENT" | "SIMULATED" | "FAILED";
+  modelName: string | null;
+  createdAt: string;
+};
+
+export type WhatsappStatusResponse = {
+  connected: boolean;
+  cloudApiConfigured: boolean;
+  autoReplyEnabled: boolean;
+  webhookPath: string;
+  config: {
+    phoneNumberId: string;
+    businessAccountId: string;
+    verifyToken: string;
+    hasAccessToken: boolean;
+    accessTokenMasked: string;
+    hasAppSecret: boolean;
+    verifiedName: string | null;
+    displayPhoneNumber: string | null;
+    qualityRating: string | null;
+    lastVerifiedAt: string | null;
+    source: "database" | "env" | "unconfigured";
+  };
+  stats: {
+    totalMessages: number;
+    autoReplies: number;
+    handoffCount: number;
+  };
+};
+
+export type AiReportItem = {
+  id: string;
+  title: string;
+  periodLabel: string;
+  dateFrom: string;
+  dateTo: string;
+  focusPrompt: string | null;
+  summary: string;
+  contentMd: string;
+  metrics: Record<string, unknown>;
+  modelName: string | null;
+  serviceMode: string;
+  createdAt: string;
+};
+
+export type VectorSearchStatus = {
+  pgvectorInstalled: boolean;
+  nativeVectorColumnReady: boolean;
+  engine: "pgvector_native" | "postgresql_json_cosine";
+  embeddingDim: number;
+  documentCount: number;
+  recommendation: string;
+};
+
+export type KnowledgeDocumentItem = {
+  id: string;
+  title: string;
+  category: "PRODUK" | "FAQ" | "SOP" | "RIWAYAT_PESANAN";
+  content: string;
+  similarity?: number;
+  updatedAt: string;
 };

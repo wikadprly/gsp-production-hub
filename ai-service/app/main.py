@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import health, intent, parse_order, risk_score
+from app.routers import chatbot, health, intent, parse_order, report, risk_score
 from app.services.intent_service import intent_service
 from app.services.risk_service import risk_service
 
@@ -44,3 +44,5 @@ app.include_router(health.router)
 app.include_router(intent.router)
 app.include_router(parse_order.router)
 app.include_router(risk_score.router)
+app.include_router(chatbot.router)
+app.include_router(report.router)

@@ -16,6 +16,7 @@ const ACTIVE_STATUSES: OrderStatus[] = [
   OrderStatus.PENGAJUAN,
   OrderStatus.DITERIMA,
   OrderStatus.PRODUKSI,
+  OrderStatus.DIKIRIM_SEBAGIAN,
 ];
 
 router.get("/", requireAdmin, async (_req, res, next) => {
@@ -35,6 +36,9 @@ router.get("/", requireAdmin, async (_req, res, next) => {
       riskGroups,
       avgRiskAgg,
       latestRiskAssessment,
+      partialOrdersAgg,
+      totalCustomers,
+      repeatCustomerGroups,
     ] = await Promise.all([
       prisma.order.groupBy({
         by: ["status"],
@@ -53,7 +57,7 @@ router.get("/", requireAdmin, async (_req, res, next) => {
         },
       }),
       prisma.order.aggregate({
-        where: { status: OrderStatus.PRODUKSI },
+        where: { status: { in: [OrderStatus.PRODUKSI, OrderStatus.DIKIRIM_SEBAGIAN] } },
         _sum: { remainingQty: true },
       }),
       prisma.order.aggregate({
@@ -86,6 +90,15 @@ router.get("/", requireAdmin, async (_req, res, next) => {
         orderBy: { assessedAt: "desc" },
         select: { modelVersion: true },
       }),
+      prisma.order.aggregate({
+        where: { status: OrderStatus.DIKIRIM_SEBAGIAN },
+        _sum: { quantity: true, shippedQty: true },
+      }),
+      prisma.customer.count(),
+      prisma.order.groupBy({
+        by: ["customerId"],
+        _count: { _all: true },
+      }),
     ]);
 
     const countByStatus = new Map<OrderStatus, number>(
@@ -96,9 +109,15 @@ router.get("/", requireAdmin, async (_req, res, next) => {
     const diterima = countByStatus.get(OrderStatus.DITERIMA) ?? 0;
     const produksi = countByStatus.get(OrderStatus.PRODUKSI) ?? 0;
     const selesai = countByStatus.get(OrderStatus.SELESAI) ?? 0;
+    const dikirimSebagian = countByStatus.get(OrderStatus.DIKIRIM_SEBAGIAN) ?? 0;
     const dikirim = countByStatus.get(OrderStatus.DIKIRIM) ?? 0;
 
     const workingPcs = workingAgg._sum.remainingQty ?? 0;
+    const remainingShipmentPcs = Math.max(
+      0,
+      (partialOrdersAgg._sum.quantity ?? 0) - (partialOrdersAgg._sum.shippedQty ?? 0),
+    );
+    const repeatCustomers = repeatCustomerGroups.filter((g) => g._count._all >= 2).length;
     const embroideryPcs = embroideryAgg._sum.remainingQty ?? 0;
     const activeEmbroideryBatches = Math.ceil(embroideryPcs / 12);
 
@@ -125,16 +144,20 @@ router.get("/", requireAdmin, async (_req, res, next) => {
 
     const payload: DashboardResponse = {
       stats: {
-        total: pengajuan + diterima + produksi + selesai + dikirim,
+        total: pengajuan + diterima + produksi + selesai + dikirimSebagian + dikirim,
         pengajuan,
         diterima,
         produksi,
         selesai,
+        dikirimSebagian,
         dikirim,
         approaching,
         overdue,
         workingPcs,
+        remainingShipmentPcs,
         embroideryProcesses: activeEmbroideryBatches,
+        totalCustomers,
+        repeatCustomers,
       },
       priorityOrders,
       intentSummary: {

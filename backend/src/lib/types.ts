@@ -1,8 +1,45 @@
-export type Status = "Pengajuan" | "Diterima" | "Produksi" | "Selesai" | "Dikirim";
+export type Status =
+  | "Pengajuan"
+  | "Diterima"
+  | "Produksi"
+  | "Selesai"
+  | "Dikirim Sebagian"
+  | "Dikirim";
 export type Risk = "Rendah" | "Sedang" | "Tinggi";
 export type PaymentStatusLabel = "Belum Bayar" | "DP" | "Lunas";
 export type MessageIntentLabel = "Pemesanan" | "Tanya Produk" | "Keluhan" | "Lainnya";
 export type ServiceMode = "live" | "fallback";
+
+export type CustomerItem = {
+  id: string;
+  customerCode: string;
+  name: string;
+  organization: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  notes: string | null;
+  ordersCount: number;
+  activeOrdersCount: number;
+  totalQuantity: number;
+  totalSpent: number;
+  isRepeatCustomer: boolean;
+  lastOrderAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type OrderShipmentItem = {
+  id: string;
+  batchNumber: number;
+  quantity: number;
+  shippedAt: string;
+  recipientName: string | null;
+  courier: string | null;
+  trackingNumber: string | null;
+  notes: string | null;
+  createdAt: string;
+};
 
 export type AuthUser = {
   id: string;
@@ -50,6 +87,8 @@ export type Order = {
   id: string;
   dbId?: string;
   taskName: string;
+  customerId: string;
+  customerCode?: string;
   customer: string;
   customerContact?: string | null;
   product: string;
@@ -60,6 +99,9 @@ export type Order = {
   paymentStatus: PaymentStatusLabel;
   quantity: number;
   remaining: number;
+  shippedQty: number;
+  remainingShipment: number;
+  allowPartialDelivery: boolean;
   received: string;
   deadline: string;
   estimatedDurationDays: number;
@@ -74,7 +116,9 @@ export type Order = {
   notes?: string;
   detailsCount: number;
   completedCount: number;
+  shipmentsCount: number;
   details: DetailRow[];
+  shipments: OrderShipmentItem[];
   history: OrderHistoryItem[];
   riskHistory?: RiskAssessmentItem[];
 };
@@ -95,11 +139,15 @@ export type DashboardResponse = {
     diterima: number;
     produksi: number;
     selesai: number;
+    dikirimSebagian: number;
     dikirim: number;
     approaching: number;
     overdue: number;
     workingPcs: number;
+    remainingShipmentPcs: number;
     embroideryProcesses: number;
+    totalCustomers: number;
+    repeatCustomers: number;
   };
   priorityOrders: Order[];
   intentSummary: Record<MessageIntentLabel, number>;
@@ -186,4 +234,50 @@ export type AiLogItem = {
   extractedData: Record<string, unknown> | null;
   createdAt: string;
   reviewedAt: string | null;
+};
+
+export type WhatsappMessageItem = {
+  id: string;
+  waMessageId: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  orderId: string | null;
+  orderCode: string | null;
+  aiParseLogId: string | null;
+  phoneNumber: string;
+  senderName: string | null;
+  direction: "INBOUND" | "OUTBOUND";
+  body: string;
+  intent: MessageIntentLabel | null;
+  intentCode: "PEMESANAN" | "TANYA_PRODUK" | "KELUHAN" | "LAINNYA" | null;
+  intentConfidence: number | null;
+  isAutoReply: boolean;
+  handoffRequired: boolean;
+  deliveryStatus: "RECEIVED" | "SENT" | "SIMULATED" | "FAILED";
+  modelName: string | null;
+  createdAt: string;
+};
+
+export type AiReportItem = {
+  id: string;
+  title: string;
+  periodLabel: string;
+  dateFrom: string;
+  dateTo: string;
+  focusPrompt: string | null;
+  summary: string;
+  contentMd: string;
+  metrics: Record<string, unknown>;
+  modelName: string | null;
+  serviceMode: string;
+  createdAt: string;
+};
+
+export type KnowledgeDocumentItem = {
+  id: string;
+  title: string;
+  category: "PRODUK" | "FAQ" | "SOP" | "RIWAYAT_PESANAN";
+  content: string;
+  similarity?: number;
+  updatedAt: string;
 };

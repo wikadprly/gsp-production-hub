@@ -11,6 +11,7 @@ import type {
   MessageIntentLabel,
   Order,
   OrderHistoryItem,
+  OrderShipmentItem,
   PaymentStatusLabel,
   Risk,
   RiskAssessmentItem,
@@ -22,6 +23,7 @@ export const STATUS_TO_LABEL: Record<OrderStatus, Status> = {
   DITERIMA: "Diterima",
   PRODUKSI: "Produksi",
   SELESAI: "Selesai",
+  DIKIRIM_SEBAGIAN: "Dikirim Sebagian",
   DIKIRIM: "Dikirim",
 };
 
@@ -30,6 +32,7 @@ export const LABEL_TO_STATUS: Record<Status, OrderStatus> = {
   Diterima: OrderStatus.DITERIMA,
   Produksi: OrderStatus.PRODUKSI,
   Selesai: OrderStatus.SELESAI,
+  "Dikirim Sebagian": OrderStatus.DIKIRIM_SEBAGIAN,
   Dikirim: OrderStatus.DIKIRIM,
 };
 
@@ -70,7 +73,15 @@ export const INTENT_TO_LABEL: Record<MessageIntent, MessageIntentLabel> = {
 
 export const orderListInclude = {
   product: true,
-  _count: { select: { items: true } },
+  customer: {
+    select: {
+      id: true,
+      customerCode: true,
+      name: true,
+      phone: true,
+    },
+  },
+  _count: { select: { items: true, shipments: true } },
   items: {
     where: { isCompleted: true },
     select: { id: true, isCompleted: true },
@@ -79,10 +90,19 @@ export const orderListInclude = {
 
 export const orderDetailInclude = {
   product: true,
+  customer: {
+    select: {
+      id: true,
+      customerCode: true,
+      name: true,
+      phone: true,
+    },
+  },
   items: { orderBy: { sortOrder: "asc" as const } },
+  shipments: { orderBy: { batchNumber: "asc" as const } },
   statusHistory: { orderBy: { changedAt: "asc" as const } },
   riskAssessments: { orderBy: { assessedAt: "desc" as const }, take: 8 },
-  _count: { select: { items: true } },
+  _count: { select: { items: true, shipments: true } },
 } satisfies Prisma.OrderInclude;
 
 type PrismaOrderListRecord = Prisma.OrderGetPayload<{ include: typeof orderListInclude }>;
@@ -98,9 +118,18 @@ export function buildOrderRiskRecommendation(
   requiresEmbroidery: boolean,
   remainingQty: number,
   batchSize: number,
+  remainingShipmentQty = 0,
 ): string {
-  if (status === OrderStatus.SELESAI || status === OrderStatus.DIKIRIM) {
-    return "Pesanan selesai; pantau pengiriman dan masa garansi revisi 5 hari.";
+  if (status === OrderStatus.DIKIRIM) {
+    return "Seluruh pesanan selesai dan sudah dikirim; pantau masa garansi revisi 5 hari.";
+  }
+  if (status === OrderStatus.SELESAI) {
+    return remainingShipmentQty > 0
+      ? `Produksi selesai; jadwalkan pengiriman sisa ${remainingShipmentQty} pcs ke pelanggan.`
+      : "Pesanan selesai; pantau pengiriman dan masa garansi revisi 5 hari.";
+  }
+  if (status === OrderStatus.DIKIRIM_SEBAGIAN) {
+    return `Pengiriman bertahap sedang berjalan — pantau penyelesaian & pengiriman sisa ${remainingShipmentQty} pcs sebelum tenggat.`;
   }
   const batches = requiresEmbroidery ? Math.ceil(remainingQty / Math.max(1, batchSize)) : 0;
   if (riskCategory === RiskCategory.TINGGI) {
@@ -117,12 +146,16 @@ export function buildOrderRiskRecommendation(
 }
 
 export function mapOrderListItem(record: PrismaOrderListRecord): Order {
+  const shippedQty = Math.min(record.quantity, Math.max(0, record.shippedQty));
+  const remainingShipment = Math.max(0, record.quantity - shippedQty);
   return {
     id: record.orderCode,
     dbId: record.id,
     taskName: record.taskName,
-    customer: record.customerName,
-    customerContact: record.customerContact,
+    customerId: record.customerId,
+    customerCode: record.customer?.customerCode,
+    customer: record.customer?.name || record.customerName,
+    customerContact: record.customerContact || record.customer?.phone || null,
     product: record.product.name,
     productId: record.productId,
     requiresEmbroidery: record.product.requiresEmbroidery,
@@ -131,6 +164,9 @@ export function mapOrderListItem(record: PrismaOrderListRecord): Order {
     paymentStatus: PAYMENT_TO_LABEL[record.paymentStatus],
     quantity: record.quantity,
     remaining: record.remainingQty,
+    shippedQty,
+    remainingShipment,
+    allowPartialDelivery: record.allowPartialDelivery,
     received: toIsoDate(record.receivedAt),
     deadline: toIsoDate(record.deadlineAt),
     estimatedDurationDays: record.estimatedDurationDays,
@@ -146,12 +182,15 @@ export function mapOrderListItem(record: PrismaOrderListRecord): Order {
       record.product.requiresEmbroidery,
       record.remainingQty,
       record.product.embroideryBatchSize,
+      remainingShipment,
     ),
     design: record.designUrl || "",
     notes: record.notes || undefined,
     detailsCount: record._count.items,
     completedCount: record.items.filter((item) => item.isCompleted).length,
+    shipmentsCount: record._count.shipments,
     details: [],
+    shipments: [],
     history: [],
   };
 }
@@ -169,6 +208,18 @@ export function mapOrderDetail(record: PrismaOrderDetailRecord): Order {
     uncertain: item.isUncertain,
     completed: item.isCompleted,
     completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+  }));
+
+  const shipments: OrderShipmentItem[] = record.shipments.map((s) => ({
+    id: s.id,
+    batchNumber: s.batchNumber,
+    quantity: s.quantity,
+    shippedAt: s.shippedAt.toISOString(),
+    recipientName: s.recipientName,
+    courier: s.courier,
+    trackingNumber: s.trackingNumber,
+    notes: s.notes,
+    createdAt: s.createdAt.toISOString(),
   }));
 
   const history: OrderHistoryItem[] = record.statusHistory.map((h) => ({
@@ -198,7 +249,9 @@ export function mapOrderDetail(record: PrismaOrderDetailRecord): Order {
   return {
     ...mapOrderListItem(record),
     detailsCount: details.length,
+    shipmentsCount: shipments.length,
     details,
+    shipments,
     history,
     riskHistory,
   };

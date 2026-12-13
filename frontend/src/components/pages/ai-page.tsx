@@ -14,6 +14,9 @@ import type {
 import type { OrderFormValues } from "@/lib/order-form";
 import { PageTitle } from "@/components/ui/page-title";
 import { AiPasteForm } from "@/components/forms/ai-paste-form";
+import { WhatsappChatbotPanel } from "@/components/ai/whatsapp-chatbot-panel";
+import { AiReportsPanel } from "@/components/ai/ai-reports-panel";
+import { KnowledgeVectorPanel } from "@/components/ai/knowledge-vector-panel";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Icon } from "@/components/ui/icon";
 
@@ -240,6 +243,7 @@ export function AiPage({
   navigate: (page: Page, id?: string) => void;
   notify: (message: string, type?: "success" | "error" | "info") => void;
 }) {
+  const [activeTab, setActiveTab] = useState<"parser" | "whatsapp" | "reports" | "vector">("parser");
   const [logs, setLogs] = useState<AiLogsListResponse | null>(null);
   const [logsLoading, setLogsLoading] = useState(true);
   const [logsError, setLogsError] = useState<string | null>(null);
@@ -437,10 +441,73 @@ export function AiPage({
 
   return (
     <>
-      <PageTitle
-        title="Rapikan Pesanan dengan AI"
-        subtitle="Ubah chat WhatsApp, Instagram, atau file CSV menjadi data pesanan siap pakai secara otomatis."
-      />
+      <PageTitle title="AI & WhatsApp" />
+
+      <div className="ai-tabs-bar" role="tablist" aria-label="Fitur AI dan WhatsApp">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "parser"}
+          className={activeTab === "parser" ? "active" : ""}
+          onClick={() => setActiveTab("parser")}
+        >
+          <Icon name="spark" size={16} />
+          Rapikan Pesanan
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "whatsapp"}
+          className={activeTab === "whatsapp" ? "active" : ""}
+          onClick={() => setActiveTab("whatsapp")}
+        >
+          <Icon name="chat" size={16} />
+          WhatsApp Chatbot
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "reports"}
+          className={activeTab === "reports" ? "active" : ""}
+          onClick={() => setActiveTab("reports")}
+        >
+          <Icon name="file" size={16} />
+          Laporan AI
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "vector"}
+          className={activeTab === "vector" ? "active" : ""}
+          onClick={() => setActiveTab("vector")}
+        >
+          <Icon name="search" size={16} />
+          Vector Search
+        </button>
+      </div>
+
+      {activeTab === "whatsapp" && (
+        <WhatsappChatbotPanel
+          navigate={navigate}
+          notify={notify}
+          onOpenAiLog={async (logId) => {
+            try {
+              const log = await aiApi.getLog(logId);
+              handleResumeDraft(log);
+              setActiveTab("parser");
+            } catch (err) {
+              notify(extractApiError(err, "Gagal membuka draf pesanan dari pesan WA."), "error");
+            }
+          }}
+        />
+      )}
+
+      {activeTab === "reports" && <AiReportsPanel notify={notify} />}
+
+      {activeTab === "vector" && <KnowledgeVectorPanel notify={notify} />}
+
+      {activeTab === "parser" && (
+        <>
       <section className="card ai-page-card">
         <AiPasteForm
           key={formSession.key}
@@ -467,12 +534,7 @@ export function AiPage({
       <section className="card table-card ai-history-section">
         <div className="card-heading">
           <div>
-            <h2>Riwayat Pemrosesan AI</h2>
-            <p>
-              Catatan pesan pelanggan yang pernah dianalisis (
-              {(logs?.total ?? 0).toLocaleString("id-ID")} pesan). Gunakan menu aksi untuk melihat
-              pesan lengkap, menindaklanjuti, atau menghapus riwayat.
-            </p>
+            <h2>Riwayat AI ({(logs?.total ?? 0).toLocaleString("id-ID")})</h2>
           </div>
           <div className="ai-history-filters">
             <select
@@ -624,6 +686,8 @@ export function AiPage({
           </div>
         )}
       </section>
+        </>
+      )}
 
       {selectedLog && (
         <div className="modal-backdrop" onMouseDown={() => setSelectedLog(null)}>

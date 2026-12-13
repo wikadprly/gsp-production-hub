@@ -16,10 +16,12 @@ export function Sidebar({
   const nav = [
     ["dashboard", "grid", "Dashboard"],
     ["orders", "box", "Pesanan"],
+    ["customers", "users", "Customer"],
     ["queue", "queue", "Antrean"],
     ["add", "plus", "Tambah Pesanan"],
-    ["ai", "spark", "Rapikan dengan AI"],
+    ["ai", "spark", "AI & WhatsApp"],
   ] as [Page, string, string][];
+  const activeKey = page === "customerDetail" ? "customers" : page === "detail" ? "orders" : page;
   return (
     <aside className="sidebar">
       <button className="brand" onClick={() => navigate("dashboard")}>
@@ -31,7 +33,7 @@ export function Sidebar({
       </button>
       <nav aria-label="Navigasi utama">
         {nav.map(([id, icon, label]) => (
-          <button key={id} className={page === id ? "active" : ""} onClick={() => navigate(id)}>
+          <button key={id} className={activeKey === id ? "active" : ""} onClick={() => navigate(id)}>
             <Icon name={icon} />
             <span>{label}</span>
             {id === "ai" && <AiLabel />}
@@ -56,14 +58,15 @@ export function MobileNav({ page, navigate }: { page: Page; navigate: (p: Page) 
   const nav = [
     ["dashboard", "grid", "Beranda"],
     ["orders", "box", "Pesanan"],
-    ["add", "plus", "Tambah"],
-    ["ai", "spark", "AI"],
+    ["customers", "users", "Customer"],
+    ["ai", "spark", "AI & WA"],
     ["queue", "queue", "Antrean"],
   ] as [Page, string, string][];
+  const activeKey = page === "customerDetail" ? "customers" : page === "detail" ? "orders" : page;
   return (
     <nav className="mobile-nav">
       {nav.map(([id, icon, label]) => (
-        <button key={id} className={page === id ? "active" : ""} onClick={() => navigate(id)}>
+        <button key={id} className={activeKey === id ? "active" : ""} onClick={() => navigate(id)}>
           <Icon name={icon} />
           <span>{label}</span>
         </button>

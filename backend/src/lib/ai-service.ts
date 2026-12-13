@@ -344,6 +344,348 @@ export async function parseOrderWithAi(params: {
   };
 }
 
+export type ChatbotReplyResult = {
+  intentCode: MessageIntent;
+  intent: MessageIntentLabel;
+  intentConfidence: number;
+  replyText: string;
+  suggestedActions: string[];
+  shouldHandoffToAdmin: boolean;
+  parsedOrder: ParsedOrderResult | null;
+  serviceMode: ServiceMode;
+  modelName: string;
+};
+
+type AiServiceChatbotResponse = {
+  intent: AiServiceIntent;
+  confidence: number;
+  reply_text: string;
+  suggested_actions?: string[];
+  should_handoff_to_admin?: boolean;
+  parsed_order?: AiServiceParseOrderResponse | null;
+  sumber?: "llm" | "rule_based";
+  model?: string;
+};
+
+type AiServiceReportResponse = {
+  title: string;
+  summary: string;
+  content_md: string;
+  sumber?: "llm" | "rule_based";
+  model?: string;
+};
+
+function mapParsedPayload(
+  payload: AiServiceParseOrderResponse,
+  rawText: string,
+  tanggalReferensi: string,
+): ParsedOrderResult {
+  const intentCode = INTENT_MAP[payload.intent] ?? MessageIntent.LAINNYA;
+  const isOrder = intentCode === MessageIntent.PEMESANAN;
+  const items = isOrder ? payload.daftar_barang : [];
+  const firstItem = items[0];
+  const customer = cleanText(payload.nama_pelanggan);
+  const product = cleanText(firstItem?.produk);
+  const quantity = typeof firstItem?.jumlah === "number" ? String(firstItem.jumlah) : "";
+  const deadline = cleanText(payload.deadline);
+  const unitPrice =
+    typeof firstItem?.harga_satuan === "number" && firstItem.harga_satuan > 0
+      ? String(firstItem.harga_satuan)
+      : "";
+  const paymentStatus: "" | "DP" | "Lunas" =
+    isOrder && (payload.status_pembayaran === "DP" || payload.status_pembayaran === "Lunas")
+      ? payload.status_pembayaran
+      : "";
+
+  const uncertainFields: string[] = [];
+  if (isOrder) {
+    if (!customer) uncertainFields.push("Nama pemesan");
+    if (!product) uncertainFields.push("Jenis produk");
+    if (!quantity) uncertainFields.push("Jumlah (pcs)");
+    if (!deadline) uncertainFields.push("Tenggat");
+    if (paymentStatus) uncertainFields.push(PAYMENT_CHECK_LABEL);
+  }
+
+  const details: DetailRow[] =
+    isOrder && product && getProductDetailProfile(product).hasApparelSize
+      ? parseNameListText(rawText, product).filter(
+          (row) =>
+            !/^(selamat|halo|permisi|kak|mas|mbak|saya|kami|mau|ingin|pesan|order|atas nama|target|deadline|tolong)\b/i.test(
+              row.name,
+            ),
+        )
+      : [];
+
+  return {
+    intentCode,
+    intent: INTENT_TO_LABEL[intentCode],
+    intentConfidence: typeof payload.confidence === "number" ? payload.confidence : null,
+    modelName: payload.model || "ai-service",
+    promptVersion: null,
+    latencyMs: null,
+    serviceMode: payload.sumber === "rule_based" ? "fallback" : "live",
+    serviceNotice: payload.sumber === "rule_based" ? RULE_BASED_NOTICE : null,
+    needsReview: isOrder,
+    summary: buildSummary(intentCode, uncertainFields),
+    extracted: {
+      customer,
+      product,
+      quantity,
+      received: tanggalReferensi,
+      deadline,
+      unitPrice,
+      paymentStatus,
+      notes: buildNotes(items),
+    },
+    details,
+    uncertainFields,
+  };
+}
+
+function buildLocalChatbotFallback(params: {
+  rawText: string;
+  senderName?: string | null;
+  knowledgeContext: Array<{ title: string; category: string; content: string }>;
+  recentOrders: Array<{
+    orderCode: string;
+    product: string;
+    quantity: number;
+    shippedQty: number;
+    status: string;
+    deadline: string;
+  }>;
+}): ChatbotReplyResult {
+  const lower = params.rawText.toLowerCase();
+  const greeting = params.senderName ? `Halo Kak ${params.senderName}!` : "Halo Kak!";
+
+  let intentCode: MessageIntent = MessageIntent.LAINNYA;
+  if (/\b(keluhan|komplain|cacat|rusak|salah|revisi|kurang rapi|telat|terlambat)\b/.test(lower)) {
+    intentCode = MessageIntent.KELUHAN;
+  } else if (/\b(pesan|order|bikin|buat)\b/.test(lower) && /\d+/.test(lower)) {
+    intentCode = MessageIntent.PEMESANAN;
+  } else if (/\b(harga|berapa|bahan|minimal|estimasi|katalog|ongkir|bertahap|parsial)\b/.test(lower)) {
+    intentCode = MessageIntent.TANYA_PRODUK;
+  }
+
+  let replyText = "";
+  let suggestedActions: string[] = [];
+  let shouldHandoffToAdmin = false;
+
+  if (intentCode === MessageIntent.KELUHAN) {
+    replyText = `${greeting} Mohon maaf atas ketidaknyamanannya. Pesan Anda sudah kami tandai prioritas untuk segera dicek tim admin GSP Apparel (garansi revisi 5 hari sejak barang diterima). Boleh kirimkan foto detail bagian yang perlu direvisi ya Kak.`;
+    suggestedActions = ["Segera hubungi customer untuk tindak lanjut revisi"];
+    shouldHandoffToAdmin = true;
+  } else if (intentCode === MessageIntent.PEMESANAN) {
+    replyText = `${greeting} Terima kasih sudah menghubungi GSP Apparel. Permintaan pesanan Anda sudah kami catat sebagai draf awal. Mohon kirimkan tautan desain Google Drive dan konfirmasi jumlah/target tanggal selesai agar admin segera menghitungkan total & DP ya Kak.`;
+    suggestedActions = ["Lanjutkan draf pesanan ke form order", "Konfirmasi harga & DP"];
+    shouldHandoffToAdmin = true;
+  } else if (intentCode === MessageIntent.TANYA_PRODUK) {
+    const kb = params.knowledgeContext[0]?.content;
+    replyText = `${greeting} ${
+      kb ||
+      "GSP Apparel melayani Kemeja PDH Organisasi, Jaket Angkatan, Vest, Kaos, Lanyard, ID Card, Plakat, dan Pin dengan gratis ongkir wilayah Jawa serta dukungan pengiriman bertahap."
+    } Boleh info jumlah pcs dan target tanggal acaranya agar kami bantu estimasinya ya Kak.`;
+    suggestedActions = ["Kirim daftar harga jika dibutuhkan"];
+  } else {
+    const latest = params.recentOrders[0];
+    if (latest && /\b(status|progres|kirim|resi|sampai)\b/.test(lower)) {
+      const shipNote =
+        latest.shippedQty > 0 && latest.shippedQty < latest.quantity
+          ? ` (terkirim ${latest.shippedQty}/${latest.quantity} pcs, sisa kirim ${latest.quantity - latest.shippedQty} pcs)`
+          : "";
+      replyText = `${greeting} Pesanan terbaru Anda ${latest.orderCode} (${latest.product} ${latest.quantity} pcs) saat ini berstatus ${latest.status}${shipNote} dengan tenggat ${latest.deadline}.`;
+    } else {
+      replyText = `${greeting} Terima kasih sudah menghubungi GSP Apparel (Gayamsari, Semarang). Ada kebutuhan pemesanan konveksi atau pertanyaan yang bisa kami bantu hari ini?`;
+    }
+    suggestedActions = ["Pantau balasan lanjutan customer"];
+  }
+
+  return {
+    intentCode,
+    intent: INTENT_TO_LABEL[intentCode],
+    intentConfidence: 0.72,
+    replyText,
+    suggestedActions,
+    shouldHandoffToAdmin,
+    parsedOrder: null,
+    serviceMode: "fallback",
+    modelName: "backend-chatbot-fallback",
+  };
+}
+
+/**
+ * Pipeline tunggal WhatsApp Business + AI Chatbot melalui ai-service (`POST /chatbot/reply`),
+ * dengan fallback lokal bila ai-service sedang offline.
+ */
+export async function generateChatbotReplyWithAi(params: {
+  rawText: string;
+  senderName?: string | null;
+  recentOrders: Array<{
+    orderCode: string;
+    product: string;
+    quantity: number;
+    shippedQty: number;
+    status: string;
+    deadline: string;
+  }>;
+  knowledgeContext: Array<{
+    title: string;
+    category: string;
+    content: string;
+    similarity?: number;
+  }>;
+}): Promise<ChatbotReplyResult> {
+  const refDate = todayIso();
+  if (!env.aiServiceUrl) {
+    return buildLocalChatbotFallback(params);
+  }
+
+  try {
+    const response = await axios.post<AiServiceChatbotResponse>(
+      `${env.aiServiceUrl}/chatbot/reply`,
+      {
+        raw_text: params.rawText,
+        sender_name: params.senderName || null,
+        tanggal_referensi: refDate,
+        recent_orders: params.recentOrders.map((o) => ({
+          order_code: o.orderCode,
+          product: o.product,
+          quantity: o.quantity,
+          shipped_qty: o.shippedQty,
+          status: o.status,
+          deadline: o.deadline,
+        })),
+        knowledge_context: params.knowledgeContext,
+      },
+      {
+        timeout: env.aiServiceTimeoutMs,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+      },
+    );
+
+    const data = response.data;
+    const intentCode = INTENT_MAP[data.intent] ?? MessageIntent.LAINNYA;
+    const parsedOrder = data.parsed_order
+      ? mapParsedPayload(data.parsed_order, params.rawText, refDate)
+      : null;
+
+    return {
+      intentCode,
+      intent: INTENT_TO_LABEL[intentCode],
+      intentConfidence: typeof data.confidence === "number" ? data.confidence : 0.8,
+      replyText: data.reply_text,
+      suggestedActions: Array.isArray(data.suggested_actions) ? data.suggested_actions : [],
+      shouldHandoffToAdmin: Boolean(data.should_handoff_to_admin),
+      parsedOrder,
+      serviceMode: data.sumber === "rule_based" ? "fallback" : "live",
+      modelName: data.model || "ai-service-chatbot",
+    };
+  } catch (err) {
+    console.warn("[Chatbot AI Fallback]", formatAxiosFailure(err));
+    return buildLocalChatbotFallback(params);
+  }
+}
+
+export async function generateReportWithAi(params: {
+  periodLabel: string;
+  dateFrom: string;
+  dateTo: string;
+  focusPrompt?: string | null;
+  metrics: Record<string, unknown>;
+}): Promise<{
+  title: string;
+  summary: string;
+  contentMd: string;
+  serviceMode: ServiceMode;
+  modelName: string;
+}> {
+  if (env.aiServiceUrl) {
+    try {
+      const response = await axios.post<AiServiceReportResponse>(
+        `${env.aiServiceUrl}/reports/generate`,
+        {
+          period_label: params.periodLabel,
+          date_from: params.dateFrom,
+          date_to: params.dateTo,
+          focus_prompt: params.focusPrompt || null,
+          metrics: params.metrics,
+        },
+        {
+          timeout: Math.max(env.aiServiceTimeoutMs, 30000),
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+        },
+      );
+      const data = response.data;
+      if (data?.content_md) {
+        return {
+          title: data.title || `Laporan Operasional — ${params.periodLabel}`,
+          summary: data.summary || "Laporan operasional otomatis berhasil dibuat.",
+          contentMd: data.content_md,
+          serviceMode: data.sumber === "rule_based" ? "fallback" : "live",
+          modelName: data.model || "ai-service-report",
+        };
+      }
+    } catch (err) {
+      console.warn("[AI Report Fallback]", formatAxiosFailure(err));
+    }
+  }
+
+  // Fallback lokal deterministik di backend bila ai-service offline
+  const orders = (params.metrics.orders ?? {}) as Record<string, number>;
+  const delivery = (params.metrics.delivery ?? {}) as Record<string, number>;
+  const customers = (params.metrics.customers ?? {}) as {
+    totalCustomers?: number;
+    repeatCustomers?: number;
+    topCustomers?: Array<{ name: string; ordersCount: number; totalQty: number }>;
+  };
+  const risk = (params.metrics.risk ?? {}) as Record<string, number>;
+  const wa = (params.metrics.whatsappAi ?? {}) as Record<string, number>;
+
+  const title = `Laporan Operasional GSP Apparel — ${params.periodLabel}`;
+  const summary = `Periode ${params.periodLabel}: ${orders.totalInPeriod ?? 0} pesanan (${orders.totalQuantityInPeriod ?? 0} pcs), ${orders.activeTotal ?? 0} pesanan aktif (${risk.highRiskActive ?? 0} risiko tinggi), serta ${delivery.partialDeliveryOrders ?? 0} pesanan pengiriman bertahap (sisa kirim ${delivery.totalRemainingShipmentPcs ?? 0} pcs).`;
+  const topLines =
+    (customers.topCustomers ?? [])
+      .slice(0, 5)
+      .map((c) => `- **${c.name}**: ${c.ordersCount} pesanan (${c.totalQty} pcs)`)
+      .join("\n") || "- Belum ada transaksi pelanggan pada periode ini.";
+
+  const contentMd = `# ${title}
+*Periode: ${params.dateFrom} s.d. ${params.dateTo}*
+${params.focusPrompt ? `\n> **Fokus Admin:** ${params.focusPrompt}\n` : ""}
+## Ringkasan Eksekutif
+${summary}
+
+## Kinerja Pesanan & Produksi
+- **Pesanan masuk periode ini:** ${orders.totalInPeriod ?? 0} pesanan (${orders.totalQuantityInPeriod ?? 0} pcs)
+- **Estimasi nilai pesanan:** Rp${Number(orders.estimatedRevenueInPeriod ?? 0).toLocaleString("id-ID")}
+- **Pesanan aktif saat ini:** ${orders.activeTotal ?? 0} pesanan
+
+## Monitoring Pengiriman Bertahap & Sisa Kirim
+- **Pesanan berstatus Dikirim Sebagian:** ${delivery.partialDeliveryOrders ?? 0} pesanan
+- **Total sisa barang belum dikirim:** ${delivery.totalRemainingShipmentPcs ?? 0} pcs
+- **Tahap pengiriman dicatat periode ini:** ${delivery.shipmentsRecordedInPeriod ?? 0} tahap
+
+## Analisis Pelanggan & Repeat Order
+- **Total customer terdaftar:** ${customers.totalCustomers ?? 0}
+- **Customer repeat order (>= 2 pesanan):** ${customers.repeatCustomers ?? 0}
+- **Customer paling aktif:**
+${topLines}
+
+## Risiko Keterlambatan & Aktivitas WhatsApp/AI
+- **Pesanan risiko tinggi:** ${risk.highRiskActive ?? 0} · **Terlambat:** ${risk.overdueActive ?? 0}
+- **Estimasi beban mesin bordir aktif:** ${risk.activeEmbroideryBatches ?? 0} proses (@12 pcs/proses)
+- **Pesan WhatsApp Business tercatat:** ${wa.whatsappMessagesInPeriod ?? 0} (${wa.autoRepliesInPeriod ?? 0} balasan otomatis AI)
+`;
+
+  return {
+    title,
+    summary,
+    contentMd: contentMd.trim(),
+    serviceMode: "fallback",
+    modelName: "backend-report-template-v1",
+  };
+}
+
 export async function checkAiServiceHealth(): Promise<AiServiceHealthStatus> {
   if (!env.aiServiceUrl) {
     return {

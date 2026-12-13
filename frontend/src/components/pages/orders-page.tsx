@@ -25,13 +25,14 @@ export function OrdersPage({
     meta?: { from?: Status; customer?: string },
   ) => Promise<Order | null>;
   onDelete: (o: Order) => void;
-  preset: "Minggu ini" | "Terlambat" | null;
+  preset: "Minggu ini" | "Terlambat" | "Pengiriman Bertahap" | null;
   onClearPreset: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("Semua Status");
   const [deadline, setDeadline] = useState("Semua Tenggat");
+  const [partialOnly, setPartialOnly] = useState(false);
   const [sort, setSort] = useState("Risiko Tertinggi");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<OrdersListResponse | null>(null);
@@ -42,7 +43,14 @@ export function OrdersPage({
 
   useEffect(() => {
     if (preset) {
-      setDeadline(preset);
+      if (preset === "Pengiriman Bertahap") {
+        setPartialOnly(true);
+        setStatus("Semua Status");
+        setDeadline("Semua Tenggat");
+      } else {
+        setPartialOnly(false);
+        setDeadline(preset);
+      }
       setPage(1);
       onClearPreset();
     }
@@ -72,6 +80,7 @@ export function OrdersPage({
         q: debouncedSearch.trim() || undefined,
         status: status !== "Semua Status" ? status : undefined,
         deadline: deadline !== "Semua Tenggat" ? deadline : undefined,
+        partialOnly: partialOnly || undefined,
       });
       setData(json);
     } catch (err) {
@@ -79,7 +88,7 @@ export function OrdersPage({
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch, status, deadline, sort]);
+  }, [page, debouncedSearch, status, deadline, partialOnly, sort]);
 
   useEffect(() => {
     void fetchOrders();
@@ -124,7 +133,7 @@ export function OrdersPage({
     <>
       <PageTitle
         title="Daftar Pesanan"
-        subtitle={`${total.toLocaleString("id-ID")} pesanan ditemukan.`}
+        subtitle={`${total.toLocaleString("id-ID")} pesanan`}
         action={
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="secondary-btn" onClick={() => void handleExport()} disabled={exporting}>
@@ -173,6 +182,17 @@ export function OrdersPage({
             <option>Semua Tenggat</option>
             <option>Minggu ini</option>
             <option>Terlambat</option>
+          </select>
+          <select
+            aria-label="Filter pengiriman"
+            value={partialOnly ? "partial" : "all"}
+            onChange={(e) => {
+              setPartialOnly(e.target.value === "partial");
+              setPage(1);
+            }}
+          >
+            <option value="all">Semua Pengiriman</option>
+            <option value="partial">Dikirim Sebagian</option>
           </select>
           <select
             aria-label="Urutkan pesanan"

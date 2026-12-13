@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { customersApi } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { PAYMENT_STATUSES, PRODUCTS } from "@/lib/constants";
 import { getProductDetailConfig, normalizeRowsForProduct } from "@/lib/product-config";
-import type { DetailRow, PaymentStatusLabel, ProductItem } from "@/lib/types";
+import { isValidHttpUrl, validateDetailsSync } from "@/lib/order-rules";
+import type { CustomerItem, DetailRow, PaymentStatusLabel, ProductItem } from "@/lib/types";
 import { blankOrderForm, type OrderFormValues } from "@/lib/order-form";
 import { Icon } from "@/components/ui/icon";
 import { Field } from "@/components/ui/field";
@@ -32,14 +34,36 @@ export function OrderForm({
   const [reviewed, setReviewed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [customerOptions, setCustomerOptions] = useState<CustomerItem[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   const productOptions =
     products && products.length > 0 ? products.map((p) => p.name) : PRODUCTS;
   const productCfg = getProductDetailConfig(data.product);
 
-  const update = (key: keyof OrderFormValues, value: string) => {
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await customersApi.list({
+          q: data.customer.trim() || undefined,
+          pageSize: 8,
+          sort: "recent",
+        });
+        if (active) setCustomerOptions(res.items);
+      } catch {
+        // non-blocking autocomplete
+      }
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [data.customer]);
+
+  const update = (key: keyof OrderFormValues, value: string | boolean) => {
     setData((v) => ({ ...v, [key]: value }));
-    if (key === "product" && details.length > 0) {
+    if (key === "product" && typeof value === "string" && details.length > 0) {
       setDetails((rows) => normalizeRowsForProduct(rows, value));
     }
   };
@@ -50,24 +74,39 @@ export function OrderForm({
     }
   }, [details.length, autoQuantity]);
 
+  const qtyNum = Number(data.quantity);
+  const priceNum = Number(data.unitPrice);
+  const detailsSync = validateDetailsSync(qtyNum, details);
+  const hasQtyMismatch = details.length > 0 && qtyNum > 0 && details.length !== qtyNum;
+  const hasInvalidDetailRow = details.some((r) => !r.name.trim() || !r.size.trim());
+  const hasDateError = Boolean(data.deadline && data.received && data.deadline < data.received);
+  const hasDesignError = Boolean(data.design.trim() && !isValidHttpUrl(data.design));
+  const canSubmit =
+    Boolean(data.customer.trim()) &&
+    Boolean(data.product) &&
+    qtyNum > 0 &&
+    priceNum > 0 &&
+    Boolean(data.received) &&
+    Boolean(data.deadline) &&
+    !hasDateError &&
+    !hasDesignError &&
+    !hasQtyMismatch &&
+    !hasInvalidDetailRow;
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: Record<string, string> = {};
-    const qtyNum = Number(data.quantity);
     if (!data.customer.trim()) next.customer = "Nama pemesan wajib diisi.";
     if (!data.product) next.product = "Pilih jenis produk.";
-    if (!data.quantity || qtyNum < 1) next.quantity = "Jumlah minimal 1 pcs.";
-    if (details.length > 0 && qtyNum > 0 && details.length > qtyNum) {
-      next.quantity = `Jumlah (${qtyNum} pcs) lebih kecil dari total baris rincian (${details.length} item). Samakan jumlah atau kurangi baris rincian.`;
-    }
-    const emptyNameIdx = details.findIndex((r) => !r.name.trim());
-    if (emptyNameIdx !== -1) {
-      next.details = `Nama pada baris rincian ke-${emptyNameIdx + 1} wajib diisi.`;
+    if (!data.quantity || qtyNum < 1) next.quantity = "Jumlah wajib lebih dari 0.";
+    if (!data.unitPrice || priceNum < 1) next.unitPrice = "Harga per pcs wajib lebih dari Rp0.";
+    if (!detailsSync.valid && detailsSync.message) {
+      next.details = detailsSync.message;
     }
     if (!data.received) next.received = "Tanggal masuk wajib diisi.";
     if (!data.deadline) next.deadline = "Tenggat wajib diisi.";
-    if (data.deadline && data.received && data.deadline < data.received)
-      next.deadline = "Tenggat harus sama dengan atau setelah tanggal masuk.";
+    if (hasDateError) next.deadline = "Tenggat tidak boleh lebih awal dari tanggal masuk.";
+    if (hasDesignError) next.design = "Format URL desain harus diawali http:// atau https://.";
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -82,12 +121,57 @@ export function OrderForm({
   return (
     <form onSubmit={submit}>
       <div className="form-grid">
-        <Field label="Nama pemesan / organisasi" error={errors.customer}>
+        <Field label="Customer / Pemesan" error={errors.customer}>
+          <div className="customer-picker-wrap">
+            <input
+              placeholder="Pilih atau ketik nama customer..."
+              value={data.customer}
+              disabled={submitting}
+              onFocus={() => setShowSuggestions(true)}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 160)}
+              onChange={(e) => {
+                setData((v) => ({ ...v, customer: e.target.value, customerId: "" }));
+                setShowSuggestions(true);
+              }}
+            />
+            {data.customerId && <span className="customer-linked-tag">Terhubung</span>}
+            {showSuggestions && customerOptions.length > 0 && (
+              <div className="customer-suggestions" role="listbox">
+                {customerOptions.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setData((v) => ({
+                        ...v,
+                        customerId: c.id,
+                        customer: c.name,
+                        customerContact: c.phone || v.customerContact || "",
+                      }));
+                      setShowSuggestions(false);
+                    }}
+                  >
+                    <span>
+                      <b>{c.name}</b>
+                      <small>
+                        {c.customerCode}
+                        {c.phone ? ` · ${c.phone}` : ""}
+                      </small>
+                    </span>
+                    <em className="customer-count-chip">{c.ordersCount} order</em>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </Field>
+        <Field label="Kontak WhatsApp">
           <input
-            placeholder="Contoh: HMJ Manajemen"
-            value={data.customer}
+            placeholder="0857xxxxxxxx (opsional)"
+            value={data.customerContact || ""}
             disabled={submitting}
-            onChange={(e) => update("customer", e.target.value)}
+            onChange={(e) => update("customerContact", e.target.value)}
           />
         </Field>
         <Field label="Produk" error={errors.product}>
@@ -122,19 +206,21 @@ export function OrderForm({
             onChange={(e) => update("received", e.target.value)}
           />
         </Field>
-        <Field label="Tenggat" error={errors.deadline}>
+        <Field label="Tenggat" error={errors.deadline || (hasDateError ? "Tenggat tidak boleh lebih awal dari tanggal masuk." : undefined)}>
           <input
             type="date"
+            min={data.received || undefined}
             value={data.deadline}
             disabled={submitting}
             onChange={(e) => update("deadline", e.target.value)}
           />
         </Field>
-        <Field label="Harga per pcs (Rp)" hint="Opsional. Sesuai kesepakatan dengan pemesan.">
+        <Field label="Harga per pcs (Rp) *" error={errors.unitPrice}>
           <input
             type="number"
-            min="0"
-            placeholder="Contoh: 135000"
+            min="1"
+            required
+            placeholder="135000"
             value={data.unitPrice}
             disabled={submitting}
             onChange={(e) => update("unitPrice", e.target.value)}
@@ -153,10 +239,7 @@ export function OrderForm({
             ))}
           </select>
         </Field>
-        <Field
-          label="Estimasi durasi (hari)"
-          hint="Opsional. Kosongkan untuk dihitung otomatis berdasarkan jenis produk & jumlah."
-        >
+        <Field label="Estimasi durasi (hari)">
           <input
             type="number"
             min="1"
@@ -167,7 +250,7 @@ export function OrderForm({
             onChange={(e) => update("estimatedDurationDays", e.target.value)}
           />
         </Field>
-        <Field label="Tautan desain Google Drive" hint="Pastikan akses tautan sudah dibuka.">
+        <Field label="Tautan desain Google Drive" error={errors.design || (hasDesignError ? "Format URL harus http:// atau https://." : undefined)}>
           <input
             type="url"
             placeholder="https://drive.google.com/..."
@@ -179,8 +262,8 @@ export function OrderForm({
         <div className="full">
           <Field label="Catatan">
             <textarea
-              rows={4}
-              placeholder="Warna, bahan, ukuran, detail bordir, atau catatan lain..."
+              rows={3}
+              placeholder="Warna, bahan, bordir, atau catatan khusus..."
               value={data.notes}
               disabled={submitting}
               onChange={(e) => update("notes", e.target.value)}
@@ -205,7 +288,6 @@ export function OrderForm({
         <div className="section-label">
           <div>
             <h3>{productCfg.sectionTitle}</h3>
-            <p>{productCfg.sectionSubtitle}</p>
           </div>
         </div>
         {errors.details && (
@@ -247,7 +329,16 @@ export function OrderForm({
         <button
           className="primary-btn"
           type="submit"
-          disabled={submitting || (requireReview && !reviewed)}
+          disabled={submitting || !canSubmit || (requireReview && !reviewed)}
+          title={
+            hasQtyMismatch
+              ? `Jumlah rincian (${details.length} item) belum sesuai dengan total pesanan (${qtyNum} pcs).`
+              : hasInvalidDetailRow
+                ? "Lengkapi nama dan ukuran pada seluruh baris rincian."
+                : priceNum <= 0
+                  ? "Harga per pcs wajib lebih dari Rp0."
+                  : undefined
+          }
         >
           <Icon name="check" />
           {submitting ? "Menyimpan..." : "Simpan Pesanan"}

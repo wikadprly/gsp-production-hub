@@ -4,11 +4,13 @@ Web admin **decoupled** untuk Sistem Manajemen Pesanan dan Produksi **GSP Appare
 
 ## Arsitektur & Stack
 
-- **Frontend (`frontend/`):** Vite + React 19 + TypeScript + React Router v7 + Tailwind CSS v4 + **Axios**
-- **Backend (`backend/`):** Express + TypeScript + **Joi** (schema validation) + **Axios** (integrasi Gen AI & Data Science) + Prisma ORM
-- **Database:** PostgreSQL (lokal & siap deploy Neon Free Tier)
+> **Konfirmasi Stack:** Frontend menggunakan **Vite** (`frontend/`) dan Backend menggunakan **Express.js** (`backend/`) — **bukan Next.js**.
+
+- **Frontend (`frontend/`):** **Vite** + React 19 + TypeScript + React Router v7 + Tailwind CSS v4 + **Axios**
+- **Backend (`backend/`):** **Express.js** + TypeScript + **Joi** (schema validation) + **Axios** (integrasi Gen AI, WhatsApp Business Cloud API, & Data Science) + Prisma ORM
+- **Database:** **PostgreSQL** (lokal & direkomendasikan **Supabase PostgreSQL** dengan dukungan ekstensi **pgvector** untuk pencarian semantik; tetap kompatibel dengan Neon)
 - **Konvensi API:** RESTful berversi `/api/v1/*` (+ OpenAPI JSON di `/api/v1/docs`)
-- **Deployment Free Tier:** Netlify / Cloudflare Pages (`frontend/`) + Render (`backend/`) + Neon (PostgreSQL)
+- **Deployment Free Tier:** Netlify / Cloudflare Pages (`frontend/`) + Render (`backend/` & `ai-service/`) + **Supabase** (PostgreSQL + pgvector)
 
 ## Commands
 

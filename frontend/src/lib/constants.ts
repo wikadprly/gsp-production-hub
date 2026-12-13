@@ -11,6 +11,13 @@ export const PRODUCTS = [
   "Pin",
 ];
 
-export const STATUSES: Status[] = ["Pengajuan", "Diterima", "Produksi", "Selesai", "Dikirim"];
+export const STATUSES: Status[] = [
+  "Pengajuan",
+  "Diterima",
+  "Produksi",
+  "Selesai",
+  "Dikirim Sebagian",
+  "Dikirim",
+];
 
 export const PAYMENT_STATUSES: PaymentStatusLabel[] = ["Belum Bayar", "DP", "Lunas"];

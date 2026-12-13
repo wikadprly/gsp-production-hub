@@ -7,7 +7,6 @@ export function HistoryList({ history }: { history: Order["history"] }) {
       <div className="card-heading">
         <div>
           <h2>Riwayat Status</h2>
-          <p>Catatan perubahan tahapan produksi.</p>
         </div>
       </div>
       <div className="history-list">

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { STATUSES } from "@/lib/constants";
-import type { Status } from "@/lib/types";
+import { evaluateNextStatusGuard, getNextManualStatus } from "@/lib/order-rules";
+import type { Order, Status } from "@/lib/types";
 import { Icon } from "@/components/ui/icon";
 
 export function PageTitle({
@@ -9,14 +9,14 @@ export function PageTitle({
   action,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="page-title">
       <div>
         <h1>{title}</h1>
-        <p>{subtitle}</p>
+        {subtitle && <p>{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -50,40 +50,45 @@ export function StatCard({
 
 export function SelectStatus({
   value,
+  order,
   onChange,
   compact = false,
 }: {
   value: Status;
+  order?: Order;
   onChange: (status: Status) => void;
   compact?: boolean;
 }) {
-  const currentIndex = Math.max(0, STATUSES.indexOf(value));
-  const forwardOptions = STATUSES.slice(currentIndex);
-  const isFinal = currentIndex >= STATUSES.length - 1;
+  const guard = order
+    ? evaluateNextStatusGuard(order)
+    : { nextStatus: getNextManualStatus(value), allowed: true, blockers: [] as string[] };
+  const isLocked = !guard.nextStatus || !guard.allowed;
+  const title = !guard.nextStatus
+    ? value === "Dikirim"
+      ? "Terkirim penuh"
+      : "Perbarui via Catat Pengiriman di Detail Pesanan"
+    : !guard.allowed
+      ? `Syarat ${guard.nextStatus}: ${guard.blockers.join(" · ")}`
+      : `Lanjut ke ${guard.nextStatus}`;
 
   return (
     <select
-      aria-label={isFinal ? "Status akhir pesanan (Dikirim)" : "Ubah status pesanan ke tahap berikutnya"}
-      title={
-        isFinal
-          ? "Pesanan sudah pada tahap akhir (Dikirim)"
-          : "Pilih tahap produksi berikutnya (status tidak bisa mundur)"
-      }
-      className={`status-select ${compact ? "compact" : ""} ${isFinal ? "is-final" : ""}`}
+      aria-label={title}
+      title={title}
+      className={`status-select ${compact ? "compact" : ""} ${isLocked ? "is-final" : ""}`}
       value={value}
-      disabled={isFinal}
+      disabled={isLocked}
       onChange={(e) => {
         const next = e.target.value as Status;
-        if (next !== value && STATUSES.indexOf(next) > currentIndex) {
+        if (next === guard.nextStatus && guard.allowed) {
           onChange(next);
         }
       }}
     >
-      {forwardOptions.map((s) => (
-        <option key={s} value={s} disabled={s === value}>
-          {s === value ? s : `→ ${s}`}
-        </option>
-      ))}
+      <option value={value}>{value}</option>
+      {guard.nextStatus && guard.allowed && (
+        <option value={guard.nextStatus}>→ {guard.nextStatus}</option>
+      )}
     </select>
   );
 }

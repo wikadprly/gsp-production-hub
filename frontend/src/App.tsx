@@ -12,6 +12,8 @@ import { AiPage } from "@/components/pages/ai-page";
 import { QueuePage } from "@/components/pages/queue-page";
 import { DetailPage } from "@/components/pages/detail-page";
 import { FinancePage } from "@/components/pages/finance-page";
+import { CustomersPage } from "@/components/pages/customers-page";
+import { CustomerDetailPage } from "@/components/pages/customer-detail-page";
 
 function DashboardRoute() {
   const { loggedIn, refreshKey, navigate, setOrderPreset, setAiDraft } = useApp();
@@ -73,20 +75,58 @@ function OrdersRoute() {
 }
 
 function AddOrderRoute() {
-  const { products, saveOrder, navigate } = useApp();
-  return <AddOrderPage products={products} onSave={saveOrder} navigate={navigate} />;
+  const { products, orderPrefill, saveOrder, navigate } = useApp();
+  return (
+    <AddOrderPage
+      products={products}
+      initial={orderPrefill}
+      onSave={saveOrder}
+      navigate={navigate}
+    />
+  );
+}
+
+function CustomersRoute() {
+  const { refreshKey, navigate, setOrderPrefill, notify } = useApp();
+  return (
+    <CustomersPage
+      refreshKey={refreshKey}
+      navigate={navigate}
+      onStartOrder={setOrderPrefill}
+      notify={notify}
+    />
+  );
+}
+
+function CustomerDetailRoute() {
+  const { id } = useParams<{ id: string }>();
+  const { refreshKey, navigate, setOrderPrefill, notify } = useApp();
+  if (!id) return <Navigate to="/customers" replace />;
+  return (
+    <CustomerDetailPage
+      customerId={id}
+      refreshKey={refreshKey}
+      navigate={navigate}
+      onStartOrder={setOrderPrefill}
+      notify={notify}
+    />
+  );
 }
 
 function OrderDetailRoute() {
   const { id } = useParams<{ id: string }>();
   const {
     loggedIn,
+    products,
     refreshKey,
     navigate,
     statusChange,
     setDeleteOrder,
     updateDetails,
     updateOrderMeta,
+    addOrderShipment,
+    removeOrderShipment,
+    setOrderPrefill,
     reassessOrderRisk,
     notify,
   } = useApp();
@@ -117,6 +157,7 @@ function OrderDetailRoute() {
   return (
     <DetailPage
       order={order}
+      products={products}
       loading={loading && !order}
       error={error}
       onRetry={() => void loadOrder()}
@@ -136,6 +177,22 @@ function OrderDetailRoute() {
         const updated = await updateOrderMeta(orderId, { paymentStatus });
         if (updated) setOrder(updated);
       }}
+      onUpdateOrder={async (orderId, patch) => {
+        const updated = await updateOrderMeta(orderId, patch);
+        if (updated) setOrder(updated);
+        return updated;
+      }}
+      onAddShipment={async (orderId, payload) => {
+        const updated = await addOrderShipment(orderId, payload);
+        if (updated) setOrder(updated);
+        return updated;
+      }}
+      onRemoveShipment={async (orderId, shipmentId) => {
+        const updated = await removeOrderShipment(orderId, shipmentId);
+        if (updated) setOrder(updated);
+        return updated;
+      }}
+      onRepeatOrder={setOrderPrefill}
       onReassessRisk={async (orderId) => {
         const updated = await reassessOrderRisk(orderId);
         if (updated) setOrder(updated);
@@ -225,6 +282,8 @@ export default function App() {
         <Route path="/orders" element={<OrdersRoute />} />
         <Route path="/orders/new" element={<AddOrderRoute />} />
         <Route path="/orders/:id" element={<OrderDetailRoute />} />
+        <Route path="/customers" element={<CustomersRoute />} />
+        <Route path="/customers/:id" element={<CustomerDetailRoute />} />
         <Route path="/ai" element={<AiRoute />} />
         <Route path="/queue" element={<QueueRoute />} />
         <Route path="/finance" element={<FinanceRoute />} />

@@ -60,7 +60,9 @@ export function StatusBadge({ status }: { status: Status }) {
           ? "progress"
           : status === "Selesai"
             ? "done"
-            : "sent";
+            : status === "Dikirim Sebagian"
+              ? "partial"
+              : "sent";
   return <span className={`status-badge status-${key}`}>{status}</span>;
 }
 

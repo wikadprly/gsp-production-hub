@@ -1,6 +1,6 @@
-// Prisma Schema — GSP Apparel Production Hub (MVP)
-// Database: PostgreSQL (Local Dev -> siap migrasi ke Neon)
-// Selaras dengan cakupan MVP (README.md) dan dataset Data_Dummy_GSP_Apparel (2).xlsx
+// Prisma Schema — GSP Apparel Production Hub
+// Database: PostgreSQL (Local Dev -> direkomendasikan Supabase PostgreSQL + pgvector)
+// Stack: Frontend Vite (React 19) + Backend Express.js (bukan Next.js)
 
 generator client {
   provider = "prisma-client-js"
@@ -9,7 +9,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  // Uncomment saat memakai PostgreSQL cloud dengan connection pooling (mis. Neon):
+  // Uncomment saat memakai Supabase Transaction Pooler (port 6543) untuk migrasi via Direct URL (port 5432):
   // directUrl = env("DIRECT_URL")
 }
 
@@ -23,14 +23,14 @@ enum UserRole {
 }
 
 /// Tahapan status pesanan/produksi.
-/// Memetakan 1:1 kolom `Progres` pada Data_Dummy_GSP_Apparel.xlsx
-/// (Pengajuan, Diterima, Produksi, Selesai) serta tahap akhir `DIKIRIM` di MVP.
+/// Memetakan kolom `Progres` pada Data_Dummy_GSP_Apparel.xlsx + dukungan pengiriman bertahap (`DIKIRIM_SEBAGIAN`).
 enum OrderStatus {
   PENGAJUAN // Excel: Pengajuan (baru masuk / belum dikonfirmasi)
   DITERIMA // Excel: Diterima (masuk antrean / Belum Dikerjakan)
   PRODUKSI // Excel: Produksi (Sedang Dikerjakan)
   SELESAI // Excel & UI: Selesai diproduksi
-  DIKIRIM // UI & alur MVP: Sudah dikirim ke pelanggan
+  DIKIRIM_SEBAGIAN // Pengiriman bertahap / parsial (masih aktif dipantau hingga seluruh pcs terkirim)
+  DIKIRIM // UI & alur MVP: Seluruh pesanan sudah dikirim ke pelanggan
 }
 
 /// Status pembayaran sederhana (bukan modul akuntansi).
@@ -80,6 +80,28 @@ enum AiParseStatus {
   FAILED // Pemanggilan AI gagal atau teks tidak dikenali
 }
 
+/// Arah pesan pada integrasi WhatsApp Business & AI Chatbot.
+enum WhatsappDirection {
+  INBOUND // Pesan masuk dari customer
+  OUTBOUND // Balasan keluar (AI chatbot atau admin)
+}
+
+/// Status pengiriman pesan WhatsApp Business.
+enum WhatsappDeliveryStatus {
+  RECEIVED
+  SENT
+  SIMULATED
+  FAILED
+}
+
+/// Kategori dokumen basis pengetahuan untuk pencarian semantik (pgvector / vector search).
+enum KnowledgeCategory {
+  PRODUK
+  FAQ
+  SOP
+  RIWAYAT_PESANAN
+}
+
 // ============================================================================
 // MODELS
 // ============================================================================
@@ -95,11 +117,40 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  orders        Order[]
-  statusChanges OrderStatusHistory[]
-  aiParseLogs   AiParseLog[]
+  orders           Order[]
+  statusChanges    OrderStatusHistory[]
+  aiParseLogs      AiParseLog[]
+  shipments        OrderShipment[]
+  whatsappMessages WhatsappMessage[]
+  aiReports        AiReport[]
 
   @@map("users")
+}
+
+/// Master data customer / pemesan GSP Apparel.
+/// Setiap pesanan terhubung ke data customer; pemesanan ulang di waktu berbeda
+/// otomatis atau langsung ditautkan ke customer yang sama.
+model Customer {
+  id             String   @id @default(cuid())
+  customerCode   String   @unique @map("customer_code") // Contoh: CUST-0001
+  name           String // Nama pemesan / organisasi
+  normalizedName String   @map("normalized_name") // Lowercase trimmed untuk pencocokan repeat order
+  organization   String? // Instansi / kampus / perusahaan (opsional)
+  phone          String? // Nomor WhatsApp Business (sintetis pada demo)
+  email          String?
+  address        String?  @db.Text // Alamat pengiriman utama
+  notes          String?  @db.Text // Catatan preferensi customer
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  orders           Order[]
+  aiParseLogs      AiParseLog[]
+  whatsappMessages WhatsappMessage[]
+
+  @@index([normalizedName])
+  @@index([phone])
+  @@index([name])
+  @@map("customers")
 }
 
 /// Master jenis produk GSP Apparel (8 kategori sesuai kolom `Barang` di Excel):
@@ -128,18 +179,22 @@ model Order {
   id              String       @id @default(cuid())
   orderCode       String       @unique @map("order_code") // Contoh: GSP-1048
   taskName        String       @map("task_name") // Excel: Tugas (mis. "BEM NIRMALA 2064")
-  customerName    String       @map("customer_name") // Nama pemesan / organisasi (mis. "BEM NIRMALA")
+  customerId      String       @map("customer_id")
+  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerName    String       @map("customer_name") // Snapshot nama pemesan / organisasi
   customerContact String?      @map("customer_contact") // Opsional, kontak sintetis WA/IG
   channel         OrderChannel @default(WHATSAPP)
 
   productId String  @map("product_id")
   product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
-  unitPrice     Int           @default(0) @map("unit_price") // Excel: Harga (per pcs, Rp)
-  quantity      Int // Excel: Jumlah (pcs)
-  remainingQty  Int           @map("remaining_qty") // Sisa pcs produksi (0 saat SELESAI/DIKIRIM)
-  status        OrderStatus   @default(PENGAJUAN) // Excel: Progres
-  paymentStatus PaymentStatus @default(BELUM_BAYAR) @map("payment_status") // Excel: Pembayaran
+  unitPrice            Int           @default(0) @map("unit_price") // Excel: Harga (per pcs, Rp)
+  quantity             Int // Excel: Jumlah (pcs)
+  remainingQty         Int           @map("remaining_qty") // Sisa pcs produksi (0 saat SELESAI/DIKIRIM)
+  shippedQty           Int           @default(0) @map("shipped_qty") // Total pcs sudah dikirim (pengiriman bertahap / penuh)
+  allowPartialDelivery Boolean       @default(false) @map("allow_partial_delivery") // Penanda permintaan kirim bertahap
+  status               OrderStatus   @default(PENGAJUAN) // Excel: Progres
+  paymentStatus        PaymentStatus @default(BELUM_BAYAR) @map("payment_status") // Excel: Pembayaran
 
   receivedAt             DateTime @map("received_at") @db.Date // Excel: Tanggal Masuk
   deadlineAt             DateTime @map("deadline_at") @db.Date // Excel: Deadline
@@ -161,19 +216,44 @@ model Order {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  items           OrderItemDetail[]
-  statusHistory   OrderStatusHistory[]
-  aiParseLogs     AiParseLog[]
-  riskAssessments RiskAssessment[]
+  items            OrderItemDetail[]
+  shipments        OrderShipment[]
+  statusHistory    OrderStatusHistory[]
+  aiParseLogs      AiParseLog[]
+  riskAssessments  RiskAssessment[]
+  whatsappMessages WhatsappMessage[]
 
   @@index([status])
   @@index([riskCategory, riskScore(sort: Desc)])
   @@index([deadlineAt])
   @@index([receivedAt])
   @@index([productId])
+  @@index([customerId])
   @@index([customerName])
   @@index([paymentStatus])
   @@map("orders")
+}
+
+/// Catatan pengiriman bertahap / parsial per pesanan.
+/// Setiap tahap mencatat jumlah pcs yang dikirim agar sisa pengiriman tetap terpantau.
+model OrderShipment {
+  id             String   @id @default(cuid())
+  orderId        String   @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  batchNumber    Int      @map("batch_number") // Tahap ke-1, ke-2, dst.
+  quantity       Int // Jumlah pcs dikirim pada tahap ini
+  shippedAt      DateTime @default(now()) @map("shipped_at")
+  recipientName  String?  @map("recipient_name") // PIC penerima pengiriman (opsional)
+  courier        String? // Ekspedisi / kurir / ambil di toko
+  trackingNumber String?  @map("tracking_number") // Nomor resi (opsional)
+  notes          String?  @db.Text // Catatan tahap pengiriman (mis. ukuran yang dikirim dulu)
+  createdById    String?  @map("created_by_id")
+  createdBy      User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([orderId, batchNumber])
+  @@index([orderId, shippedAt])
+  @@map("order_shipments")
 }
 
 /// Rincian pesanan per orang (nama, ukuran, lengan, name tag, posisi logo)
@@ -224,6 +304,8 @@ model AiParseLog {
   id               String        @id @default(cuid())
   orderId          String?       @map("order_id")
   order            Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  customerId       String?       @map("customer_id")
+  customer         Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   sourceChannel    OrderChannel  @default(WHATSAPP) @map("source_channel")
   sourceRowRef     Int?          @map("source_row_ref") // Excel `Data Parsing`: Baris Data Dummy
   rawText          String        @map("raw_text") @db.Text // Excel `Data Parsing`: Kalimat
@@ -264,4 +346,91 @@ model RiskAssessment {
 
   @@index([orderId, assessedAt(sort: Desc)])
   @@map("risk_assessments")
+}
+
+/// Log percakapan WhatsApp Business yang terintegrasi langsung dengan AI Chatbot.
+/// Satu alur untuk pesan masuk, balasan otomatis AI, maupun tindak lanjut admin.
+model WhatsappMessage {
+  id                String                 @id @default(cuid())
+  waMessageId       String?                @unique @map("wa_message_id") // ID pesan dari Meta WhatsApp Cloud API
+  customerId        String?                @map("customer_id")
+  customer          Customer?              @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  orderId           String?                @map("order_id")
+  order             Order?                 @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  aiParseLogId      String?                @map("ai_parse_log_id")
+  phoneNumber       String                 @map("phone_number")
+  senderName        String?                @map("sender_name")
+  direction         WhatsappDirection
+  body              String                 @db.Text
+  intent            MessageIntent?
+  intentConfidence  Float?                 @map("intent_confidence")
+  isAutoReply       Boolean                @default(false) @map("is_auto_reply")
+  handoffRequired   Boolean                @default(false) @map("handoff_required")
+  deliveryStatus    WhatsappDeliveryStatus @default(RECEIVED) @map("delivery_status")
+  modelName         String?                @map("model_name")
+  metadata          Json?
+  sentById          String?                @map("sent_by_id")
+  sentBy            User?                  @relation(fields: [sentById], references: [id], onDelete: SetNull)
+  createdAt         DateTime               @default(now()) @map("created_at")
+
+  @@index([phoneNumber, createdAt(sort: Desc)])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([direction])
+  @@map("whatsapp_messages")
+}
+
+/// Laporan otomatis produksi, pengiriman, customer, & WhatsApp yang dihasilkan AI.
+model AiReport {
+  id          String   @id @default(cuid())
+  title       String
+  periodLabel String   @map("period_label")
+  dateFrom    DateTime @map("date_from") @db.Date
+  dateTo      DateTime @map("date_to") @db.Date
+  focusPrompt String?  @map("focus_prompt") @db.Text
+  summary     String   @db.Text
+  contentMd   String   @map("content_md") @db.Text
+  metrics     Json
+  modelName   String?  @map("model_name")
+  serviceMode String   @default("live") @map("service_mode")
+  createdById String?  @map("created_by_id")
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt(sort: Desc)])
+  @@map("ai_reports")
+}
+
+/// Dokumen basis pengetahuan GSP Apparel untuk pencarian berbasis kemiripan (Vector Search / pgvector).
+/// Pada Supabase PostgreSQL dengan ekstensi pgvector aktif, kolom vector native disinkronkan lewat pgvector-setup.sql.
+model KnowledgeDocument {
+  id           String            @id @default(cuid())
+  title        String
+  category     KnowledgeCategory @default(FAQ)
+  content      String            @db.Text
+  metadata     Json?
+  embedding    Json? // Array float ternormalisasi (kompatibel lokal PostgreSQL & disinkronkan ke kolom pgvector di Supabase)
+  embeddingDim Int               @default(64) @map("embedding_dim")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@map("knowledge_documents")
+}
+
+/// Konfigurasi koneksi WhatsApp Business Cloud API (Meta) & kontrol AI Auto-Reply.
+model WhatsappConfig {
+  id                 String    @id @default("default")
+  phoneNumberId      String?   @map("phone_number_id")
+  businessAccountId  String?   @map("business_account_id")
+  accessToken        String?   @map("access_token") @db.Text
+  verifyToken        String    @default("gsp-apparel-wa-verify") @map("verify_token")
+  appSecret          String?   @map("app_secret") @db.Text
+  autoReplyEnabled   Boolean   @default(true) @map("auto_reply_enabled")
+  verifiedName       String?   @map("verified_name")
+  displayPhoneNumber String?   @map("display_phone_number")
+  qualityRating      String?   @map("quality_rating")
+  lastVerifiedAt     DateTime? @map("last_verified_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@map("whatsapp_configs")
 }

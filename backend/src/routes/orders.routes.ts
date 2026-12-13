@@ -6,7 +6,15 @@ import {
   estimateRemainingDaysByStatus,
   evaluateOrderRisk,
 } from "../lib/risk-service";
+import { resolveOrCreateCustomer } from "../lib/customer-service";
 import { badRequest, notFound } from "../lib/http-error";
+import {
+  getMaxShippableQty,
+  getProducedCompletedCount,
+  isValidHttpUrl,
+  validateDetailRowsSync,
+  validateManualStatusTransition,
+} from "../lib/order-rules";
 import {
   LABEL_TO_PAYMENT,
   LABEL_TO_SLEEVE,
@@ -25,6 +33,7 @@ import { requireAdmin } from "../middlewares/auth.middleware";
 import { validateBody, validateQuery } from "../middlewares/validate.middleware";
 import {
   createOrderSchema,
+  createShipmentSchema,
   ordersListQuerySchema,
   updateOrderItemsSchema,
   updateOrderSchema,
@@ -37,6 +46,7 @@ const ACTIVE_STATUSES: OrderStatus[] = [
   OrderStatus.PENGAJUAN,
   OrderStatus.DITERIMA,
   OrderStatus.PRODUKSI,
+  OrderStatus.DIKIRIM_SEBAGIAN,
 ];
 
 const STATUS_RANK: Record<OrderStatus, number> = {
@@ -44,6 +54,7 @@ const STATUS_RANK: Record<OrderStatus, number> = {
   [OrderStatus.DITERIMA]: 1,
   [OrderStatus.PRODUKSI]: 2,
   [OrderStatus.SELESAI]: 3,
+  [OrderStatus.DIKIRIM_SEBAGIAN]: 3,
   [OrderStatus.DIKIRIM]: 4,
 };
 
@@ -70,6 +81,8 @@ router.get("/", requireAdmin, validateQuery(ordersListQuerySchema), async (req, 
     const q = String(req.query.q ?? "").trim();
     const statusParam = String(req.query.status ?? "").trim();
     const deadlineParam = String(req.query.deadline ?? "").trim();
+    const customerIdParam = String(req.query.customerId ?? "").trim();
+    const partialOnly = Boolean(req.query.partialOnly);
     const sortParam = String(req.query.sort ?? "risk").trim();
     const page = Number(req.query.page ?? 1);
     const pageSize = Number(req.query.pageSize ?? 25);
@@ -79,9 +92,32 @@ router.get("/", requireAdmin, validateQuery(ordersListQuerySchema), async (req, 
     if (q) {
       where.OR = [
         { customerName: { contains: q, mode: "insensitive" } },
+        { customer: { name: { contains: q, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: q, mode: "insensitive" } } },
         { taskName: { contains: q, mode: "insensitive" } },
         { orderCode: { contains: q, mode: "insensitive" } },
         { product: { name: { contains: q, mode: "insensitive" } } },
+      ];
+    }
+
+    if (customerIdParam) {
+      where.OR = [
+        ...(where.OR ?? []),
+      ];
+      where.customer = {
+        OR: [{ id: customerIdParam }, { customerCode: customerIdParam }],
+      };
+    }
+
+    if (partialOnly) {
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
+        {
+          OR: [
+            { status: OrderStatus.DIKIRIM_SEBAGIAN },
+            { allowPartialDelivery: true, status: { not: OrderStatus.DIKIRIM } },
+          ],
+        },
       ];
     }
 
@@ -141,6 +177,7 @@ router.get("/", requireAdmin, validateQuery(ordersListQuerySchema), async (req, 
 router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res, next) => {
   try {
     const data = req.body as {
+      customerId?: string | null;
       customer: string;
       taskName?: string;
       customerContact?: string;
@@ -153,6 +190,7 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
       unitPrice: number;
       paymentStatus: PaymentStatusLabel;
       estimatedDurationDays?: number;
+      allowPartialDelivery?: boolean;
       channel: OrderChannel;
       aiParseLogId?: string;
       details: DetailRow[];
@@ -169,12 +207,9 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
       return;
     }
 
-    if (data.details.length > data.quantity) {
-      next(
-        badRequest(
-          `Jumlah baris rincian (${data.details.length}) melebihi jumlah pesanan (${data.quantity} pcs). Samakan jumlah pesanan atau kurangi baris rincian.`,
-        ),
-      );
+    const detailsError = validateDetailRowsSync(data.quantity, data.details);
+    if (detailsError) {
+      next(badRequest(detailsError));
       return;
     }
 
@@ -206,21 +241,30 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
     });
 
     const orderCode = await generateNextOrderCode();
-    const taskName = data.taskName?.trim() || `${data.customer} (${orderCode})`;
     const adminId = req.user!.id;
 
     const created = await prisma.$transaction(async (tx) => {
+      const linkedCustomer = await resolveOrCreateCustomer(tx, {
+        customerId: data.customerId,
+        name: data.customer,
+        phone: data.customerContact,
+      });
+      const taskName = data.taskName?.trim() || `${linkedCustomer.name} (${orderCode})`;
+
       const order = await tx.order.create({
         data: {
           orderCode,
           taskName,
-          customerName: data.customer,
-          customerContact: data.customerContact || null,
+          customerId: linkedCustomer.id,
+          customerName: linkedCustomer.name,
+          customerContact: data.customerContact || linkedCustomer.phone || null,
           channel: data.channel,
           productId: product.id,
           unitPrice: data.unitPrice,
           quantity: data.quantity,
           remainingQty: data.quantity,
+          shippedQty: 0,
+          allowPartialDelivery: Boolean(data.allowPartialDelivery),
           status: OrderStatus.PENGAJUAN,
           paymentStatus: LABEL_TO_PAYMENT[data.paymentStatus],
           receivedAt,
@@ -260,7 +304,9 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
               toStatus: OrderStatus.PENGAJUAN,
               note: data.aiParseLogId
                 ? "Pesanan dibuat dari hasil analisis AI"
-                : "Pesanan baru dicatat admin",
+                : data.allowPartialDelivery
+                  ? "Pesanan baru dicatat admin (pengiriman bertahap diaktifkan)"
+                  : "Pesanan baru dicatat admin",
               changedById: adminId,
               changedAt: now,
             },
@@ -287,6 +333,7 @@ router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res,
           where: { id: data.aiParseLogId },
           data: {
             orderId: order.id,
+            customerId: linkedCustomer.id,
             status: AiParseStatus.SAVED,
             needsReview: false,
             reviewedAt: now,
@@ -376,7 +423,9 @@ router.get("/export", requireAdmin, validateQuery(ordersListQuerySchema), async 
       "Pemesan",
       "Produk",
       "Jumlah (pcs)",
-      "Sisa (pcs)",
+      "Sisa Produksi (pcs)",
+      "Sudah Dikirim (pcs)",
+      "Sisa Kirim (pcs)",
       "Status",
       "Pembayaran",
       "Harga Satuan (Rp)",
@@ -394,6 +443,8 @@ router.get("/export", requireAdmin, validateQuery(ordersListQuerySchema), async 
       r.product.name,
       r.quantity,
       r.remainingQty,
+      r.shippedQty,
+      Math.max(0, r.quantity - r.shippedQty),
       STATUS_TO_LABEL[r.status],
       r.paymentStatus === "LUNAS" ? "Lunas" : r.paymentStatus === "DP" ? "DP" : "Belum Bayar",
       r.unitPrice,
@@ -440,24 +491,262 @@ router.patch("/:id", requireAdmin, validateBody(updateOrderSchema), async (req, 
     }
 
     const data = req.body as {
+      customerId?: string | null;
+      customer?: string;
+      customerContact?: string | null;
+      taskName?: string;
+      product?: string;
+      quantity?: number;
+      received?: string;
+      deadline?: string;
+      estimatedDurationDays?: number;
       paymentStatus?: PaymentStatusLabel;
       remaining?: number;
       unitPrice?: number;
+      allowPartialDelivery?: boolean;
+      channel?: OrderChannel;
       design?: string;
       notes?: string;
     };
 
-    const updated = await prisma.order.update({
-      where: { id: existing.id },
-      data: {
-        paymentStatus: data.paymentStatus ? LABEL_TO_PAYMENT[data.paymentStatus] : undefined,
-        remainingQty:
-          data.remaining !== undefined ? Math.min(existing.quantity, data.remaining) : undefined,
-        unitPrice: data.unitPrice,
-        designUrl: data.design !== undefined ? data.design || null : undefined,
-        notes: data.notes !== undefined ? data.notes || null : undefined,
-      },
-      include: orderDetailInclude,
+    const nextQuantity = data.quantity ?? existing.quantity;
+    if (nextQuantity <= 0) {
+      next(badRequest("Jumlah pesanan wajib lebih dari 0."));
+      return;
+    }
+    if (data.unitPrice !== undefined && data.unitPrice <= 0) {
+      next(badRequest("Harga per pcs wajib lebih dari Rp0."));
+      return;
+    }
+    if (nextQuantity < existing.shippedQty) {
+      next(
+        badRequest(
+          `Jumlah pesanan (${nextQuantity} pcs) tidak boleh lebih kecil dari jumlah yang sudah dikirim (${existing.shippedQty} pcs).`,
+        ),
+      );
+      return;
+    }
+
+    if (existing.items.length > 0 && nextQuantity !== existing.items.length) {
+      next(
+        badRequest(
+          `Jumlah rincian (${existing.items.length} item) belum sesuai dengan total pesanan (${nextQuantity} pcs). Ubah jumlah melalui Rincian per Orang.`,
+        ),
+      );
+      return;
+    }
+
+    if (
+      existing.status !== OrderStatus.PENGAJUAN &&
+      data.paymentStatus === "Belum Bayar"
+    ) {
+      next(
+        badRequest(
+          "Status pembayaran tidak dapat dikembalikan ke Belum Bayar setelah pesanan diterima.",
+        ),
+      );
+      return;
+    }
+
+    if (
+      (existing.status === OrderStatus.PRODUKSI ||
+        existing.status === OrderStatus.SELESAI ||
+        existing.status === OrderStatus.DIKIRIM_SEBAGIAN ||
+        existing.status === OrderStatus.DIKIRIM) &&
+      data.design !== undefined &&
+      !isValidHttpUrl(data.design)
+    ) {
+      next(
+        badRequest(
+          "Tautan desain Google Drive (URL valid) tidak boleh dikosongkan setelah pesanan masuk tahap Produksi.",
+        ),
+      );
+      return;
+    }
+
+    let nextProduct = existing.product;
+    if (data.product && data.product !== existing.product.name && data.product !== existing.productId) {
+      const foundProduct = await prisma.product.findFirst({
+        where: {
+          OR: [{ id: data.product }, { name: { equals: data.product, mode: "insensitive" } }],
+        },
+      });
+      if (!foundProduct) {
+        next(badRequest(`Produk "${data.product}" tidak ditemukan.`));
+        return;
+      }
+      nextProduct = foundProduct;
+    }
+
+    const nextReceivedAt = data.received
+      ? new Date(`${data.received}T00:00:00.000Z`)
+      : existing.receivedAt;
+    const nextDeadlineAt = data.deadline
+      ? new Date(`${data.deadline}T00:00:00.000Z`)
+      : existing.deadlineAt;
+
+    if (nextDeadlineAt < nextReceivedAt) {
+      next(badRequest("Tenggat harus sama dengan atau setelah tanggal masuk."));
+      return;
+    }
+
+    const productOrQtyChanged =
+      nextProduct.id !== existing.productId || nextQuantity !== existing.quantity;
+    const nextEstimatedDurationDays =
+      data.estimatedDurationDays ??
+      (productOrQtyChanged
+        ? estimateDurationDaysForProduct(
+            nextQuantity,
+            nextProduct.defaultMinDays,
+            nextProduct.defaultMaxDays,
+          )
+        : existing.estimatedDurationDays);
+
+    const nextEstimatedRemainingDays =
+      data.estimatedDurationDays !== undefined || productOrQtyChanged
+        ? estimateRemainingDaysByStatus(
+            existing.status,
+            nextEstimatedDurationDays,
+            existing.estimatedRemainingDays,
+          )
+        : existing.estimatedRemainingDays;
+
+    const completedItemsCount = existing.items.filter((i) => i.isCompleted).length;
+    const isFinished =
+      existing.status === OrderStatus.SELESAI || existing.status === OrderStatus.DIKIRIM;
+    let nextRemainingQty =
+      data.remaining !== undefined
+        ? Math.min(nextQuantity, Math.max(0, data.remaining))
+        : existing.items.length > 0
+          ? isFinished
+            ? 0
+            : Math.max(0, nextQuantity - completedItemsCount)
+          : productOrQtyChanged
+            ? computeRemainingQtyByStatus(
+                existing.status,
+                nextQuantity,
+                nextEstimatedDurationDays,
+                nextEstimatedRemainingDays,
+              )
+            : Math.min(nextQuantity, existing.remainingQty);
+
+    // Jika pesanan sebelumnya DIKIRIM penuh lalu jumlahnya ditambah (mis. customer reorder/tambah pcs),
+    // otomatis buka kembali status menjadi DIKIRIM_SEBAGIAN agar sisa pengiriman terpantau!
+    let nextStatus = existing.status;
+    let nextAllowPartial =
+      data.allowPartialDelivery !== undefined
+        ? data.allowPartialDelivery
+        : existing.allowPartialDelivery;
+    if (existing.status === OrderStatus.DIKIRIM && nextQuantity > existing.shippedQty) {
+      nextStatus = OrderStatus.DIKIRIM_SEBAGIAN;
+      nextAllowPartial = true;
+      nextRemainingQty = Math.max(1, nextQuantity - existing.shippedQty);
+    }
+
+    const shouldReassessRisk =
+      productOrQtyChanged ||
+      data.deadline !== undefined ||
+      data.estimatedDurationDays !== undefined ||
+      data.remaining !== undefined ||
+      nextStatus !== existing.status;
+
+    const now = new Date();
+    const riskResult = shouldReassessRisk
+      ? await evaluateOrderRisk({
+          productName: nextProduct.name,
+          status: nextStatus,
+          quantity: nextQuantity,
+          remainingQty: nextRemainingQty,
+          deadlineAt: nextDeadlineAt,
+          assessedAt: now,
+          estimatedDurationDays: nextEstimatedDurationDays,
+          estimatedRemainingDays: nextEstimatedRemainingDays,
+          requiresEmbroidery: nextProduct.requiresEmbroidery,
+          embroideryBatchSize: nextProduct.embroideryBatchSize,
+        })
+      : null;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      let nextCustomerId = existing.customerId;
+      let nextCustomerName = existing.customerName;
+      let nextCustomerContact =
+        data.customerContact !== undefined ? data.customerContact || null : existing.customerContact;
+
+      if (data.customerId || data.customer) {
+        const linked = await resolveOrCreateCustomer(tx, {
+          customerId: data.customerId,
+          name: data.customer || existing.customerName,
+          phone: nextCustomerContact,
+        });
+        nextCustomerId = linked.id;
+        nextCustomerName = linked.name;
+        if (data.customerContact === undefined && linked.phone) {
+          nextCustomerContact = linked.phone;
+        }
+      }
+
+      if (nextStatus !== existing.status) {
+        await tx.orderStatusHistory.create({
+          data: {
+            orderId: existing.id,
+            fromStatus: existing.status,
+            toStatus: nextStatus,
+            note: `Jumlah pesanan diperbarui menjadi ${nextQuantity} pcs (terkirim ${existing.shippedQty} pcs, sisa kirim ${nextQuantity - existing.shippedQty} pcs).`,
+            changedById: req.user!.id,
+            changedAt: now,
+          },
+        });
+      }
+
+      if (riskResult) {
+        await tx.riskAssessment.create({
+          data: {
+            orderId: existing.id,
+            score: riskResult.score,
+            category: riskResult.category,
+            reason: riskResult.reason,
+            factors: riskResult.factors,
+            estimatedRemainingDays: nextEstimatedRemainingDays,
+            deadlineAtSnapshot: nextDeadlineAt,
+            statusAtSnapshot: nextStatus,
+            modelVersion: riskResult.modelVersion,
+            assessedAt: now,
+          },
+        });
+      }
+
+      return tx.order.update({
+        where: { id: existing.id },
+        data: {
+          customerId: nextCustomerId,
+          customerName: nextCustomerName,
+          customerContact: nextCustomerContact,
+          taskName: data.taskName?.trim() || undefined,
+          productId: nextProduct.id,
+          quantity: nextQuantity,
+          remainingQty: nextRemainingQty,
+          allowPartialDelivery: nextAllowPartial,
+          status: nextStatus,
+          receivedAt: nextReceivedAt,
+          deadlineAt: nextDeadlineAt,
+          estimatedDurationDays: nextEstimatedDurationDays,
+          estimatedRemainingDays: nextEstimatedRemainingDays,
+          paymentStatus: data.paymentStatus ? LABEL_TO_PAYMENT[data.paymentStatus] : undefined,
+          unitPrice: data.unitPrice,
+          channel: data.channel,
+          designUrl: data.design !== undefined ? data.design || null : undefined,
+          notes: data.notes !== undefined ? data.notes || null : undefined,
+          ...(riskResult
+            ? {
+                riskScore: riskResult.score,
+                riskCategory: riskResult.category,
+                riskReason: riskResult.reason,
+                riskAssessedAt: now,
+              }
+            : {}),
+        },
+        include: orderDetailInclude,
+      });
     });
 
     res.json({ success: true, order: mapOrderDetail(updated) });
@@ -497,7 +786,9 @@ router.patch(
         where: { OR: [{ orderCode: identifier }, { id: identifier }] },
         include: {
           product: true,
-          items: { where: { isCompleted: true }, select: { id: true } },
+          items: {
+            select: { id: true, recipientName: true, size: true, isCompleted: true },
+          },
           _count: { select: { items: true } },
         },
       });
@@ -519,12 +810,9 @@ router.patch(
         return;
       }
 
-      if (STATUS_RANK[nextStatus] < STATUS_RANK[existing.status]) {
-        next(
-          badRequest(
-            `Status produksi tidak dapat mundur dari "${STATUS_TO_LABEL[existing.status]}" ke "${STATUS_TO_LABEL[nextStatus]}". Perubahan status hanya diperbolehkan maju ke tahap berikutnya.`,
-          ),
-        );
+      const transitionError = validateManualStatusTransition(existing, nextStatus);
+      if (transitionError) {
+        next(badRequest(transitionError));
         return;
       }
 
@@ -534,21 +822,19 @@ router.patch(
         existing.estimatedDurationDays,
         existing.estimatedRemainingDays,
       );
-      const hasItemDetails = existing._count.items > 0;
-      const completedCount = existing.items.length;
-      const isFinishing = nextStatus === OrderStatus.SELESAI || nextStatus === OrderStatus.DIKIRIM;
-      let nextRemainingQty = computeRemainingQtyByStatus(
-        nextStatus,
-        existing.quantity,
-        existing.estimatedDurationDays,
-        nextRemainingDays,
-      );
-      // Jika rincian per orang sudah ada, progress mengikuti item yang benar-benar selesai.
-      if (hasItemDetails) {
-        nextRemainingQty = isFinishing
+      const hasItemDetails = existing.items.length > 0;
+      const completedCount = existing.items.filter((i) => i.isCompleted).length;
+      const nextRemainingQty =
+        nextStatus === OrderStatus.SELESAI
           ? 0
-          : Math.max(0, Math.min(existing.quantity, existing.quantity - completedCount));
-      }
+          : hasItemDetails
+            ? Math.max(0, Math.min(existing.quantity, existing.quantity - completedCount))
+            : computeRemainingQtyByStatus(
+                nextStatus,
+                existing.quantity,
+                existing.estimatedDurationDays,
+                nextRemainingDays,
+              );
 
       const riskResult = await evaluateOrderRisk({
         productName: existing.product.name,
@@ -569,7 +855,9 @@ router.patch(
             orderId: existing.id,
             fromStatus: existing.status,
             toStatus: nextStatus,
-            note: note || null,
+            note:
+              note?.trim() ||
+              `Status diperbarui oleh admin (${STATUS_TO_LABEL[existing.status]} → ${STATUS_TO_LABEL[nextStatus]}).`,
             changedById: req.user!.id,
             changedAt: now,
           },
@@ -589,14 +877,6 @@ router.patch(
             assessedAt: now,
           },
         });
-
-        // Saat pesanan ditutup, tandai seluruh rincian per orang selesai agar konsisten.
-        if (hasItemDetails && isFinishing) {
-          await tx.orderItemDetail.updateMany({
-            where: { orderId: existing.id, isCompleted: false },
-            data: { isCompleted: true, completedAt: now },
-          });
-        }
 
         return tx.order.update({
           where: { id: existing.id },
@@ -650,23 +930,68 @@ router.put(
         syncQuantity?: boolean;
       };
 
-      if (details.length > existing.quantity && !syncQuantity) {
+      const nextQuantity =
+        syncQuantity && details.length > 0 ? details.length : existing.quantity;
+
+      if (details.length === 0) {
+        if (
+          existing.status === OrderStatus.PRODUKSI ||
+          existing.status === OrderStatus.SELESAI ||
+          existing.status === OrderStatus.DIKIRIM_SEBAGIAN ||
+          existing.status === OrderStatus.DIKIRIM
+        ) {
+          next(
+            badRequest(
+              "Rincian per orang tidak boleh dikosongkan setelah pesanan masuk tahap Produksi.",
+            ),
+          );
+          return;
+        }
+      } else {
+        const syncErr = validateDetailRowsSync(nextQuantity, details);
+        if (syncErr) {
+          next(badRequest(syncErr));
+          return;
+        }
+      }
+
+      if (nextQuantity < existing.shippedQty) {
         next(
           badRequest(
-            `Jumlah baris rincian (${details.length}) melebihi jumlah pesanan (${existing.quantity} pcs). Sesuaikan jumlah pesanan atau kurangi baris rincian.`,
+            `Jumlah pesanan (${nextQuantity} pcs) tidak boleh kurang dari jumlah yang sudah dikirim (${existing.shippedQty} pcs).`,
           ),
         );
         return;
       }
 
       const productProfile = getProductDetailProfile(existing.product.name);
-      const isClosed =
-        existing.status === OrderStatus.SELESAI || existing.status === OrderStatus.DIKIRIM;
-      const nextQuantity =
-        syncQuantity && details.length > 0 ? details.length : existing.quantity;
-      const completedCount = isClosed
-        ? details.length
-        : details.filter((row) => row.completed).length;
+      const completedCount = details.filter((row) => Boolean(row.completed)).length;
+
+      // Integritas Data: blokir pembatalan centang selesai jika barang sudah tercatat dikirim
+      if (existing.shippedQty > 0 && completedCount < existing.shippedQty) {
+        next(
+          badRequest(
+            `Tidak dapat membatalkan centang selesai: ${existing.shippedQty} pcs sudah tercatat dikirim (minimal ${existing.shippedQty} item harus tetap selesai).`,
+          ),
+        );
+        return;
+      }
+
+      // Integritas Data: jika status sudah SELESAI (dan belum dikirim) lalu centang dibatalkan,
+      // turunkan status otomatis kembali ke PRODUKSI + catat audit trail!
+      let nextStatus = existing.status;
+      let statusChangeNote: string | null = null;
+      if (
+        existing.status === OrderStatus.SELESAI &&
+        existing.shippedQty === 0 &&
+        completedCount < nextQuantity
+      ) {
+        nextStatus = OrderStatus.PRODUKSI;
+        statusChangeNote = `Status otomatis turun ke Produksi karena rincian selesai berkurang menjadi ${completedCount}/${nextQuantity} item.`;
+      } else if (existing.status === OrderStatus.DIKIRIM && nextQuantity > existing.shippedQty) {
+        nextStatus = OrderStatus.DIKIRIM_SEBAGIAN;
+        statusChangeNote = `Status berubah ke Dikirim Sebagian karena jumlah pesanan disesuaikan menjadi ${nextQuantity} pcs (terkirim ${existing.shippedQty} pcs).`;
+      }
 
       const nextDurationDays =
         nextQuantity !== existing.quantity
@@ -677,9 +1002,9 @@ router.put(
             )
           : existing.estimatedDurationDays;
       const nextRemainingDays =
-        nextQuantity !== existing.quantity
+        nextQuantity !== existing.quantity || nextStatus !== existing.status
           ? estimateRemainingDaysByStatus(
-              existing.status,
+              nextStatus,
               nextDurationDays,
               existing.estimatedRemainingDays,
             )
@@ -687,11 +1012,9 @@ router.put(
 
       const nextRemainingQty =
         details.length > 0
-          ? isClosed
-            ? 0
-            : Math.max(0, Math.min(nextQuantity, nextQuantity - completedCount))
+          ? Math.max(0, Math.min(nextQuantity, nextQuantity - completedCount))
           : computeRemainingQtyByStatus(
-              existing.status,
+              nextStatus,
               nextQuantity,
               nextDurationDays,
               nextRemainingDays,
@@ -699,11 +1022,13 @@ router.put(
 
       const now = new Date();
       const shouldReassessRisk =
-        nextQuantity !== existing.quantity || nextRemainingQty !== existing.remainingQty;
+        nextQuantity !== existing.quantity ||
+        nextRemainingQty !== existing.remainingQty ||
+        nextStatus !== existing.status;
       const riskResult = shouldReassessRisk
         ? await evaluateOrderRisk({
             productName: existing.product.name,
-            status: existing.status,
+            status: nextStatus,
             quantity: nextQuantity,
             remainingQty: nextRemainingQty,
             deadlineAt: existing.deadlineAt,
@@ -721,11 +1046,11 @@ router.put(
         if (details.length > 0) {
           await tx.orderItemDetail.createMany({
             data: details.map((row, index) => {
-              const rowCompleted = isClosed ? true : Boolean(row.completed);
+              const rowCompleted = Boolean(row.completed);
               return {
                 orderId: existing.id,
                 sortOrder: index + 1,
-                recipientName: row.name,
+                recipientName: row.name.trim(),
                 size: normalizeSizeForProduct(existing.product.name, row.size),
                 sleeve: productProfile.hasSleeve
                   ? LABEL_TO_SLEEVE[row.sleeve]
@@ -748,9 +1073,40 @@ router.put(
           });
         }
 
+        if (nextStatus !== existing.status && statusChangeNote) {
+          await tx.orderStatusHistory.create({
+            data: {
+              orderId: existing.id,
+              fromStatus: existing.status,
+              toStatus: nextStatus,
+              note: statusChangeNote,
+              changedById: req.user!.id,
+              changedAt: now,
+            },
+          });
+        }
+
+        if (riskResult) {
+          await tx.riskAssessment.create({
+            data: {
+              orderId: existing.id,
+              score: riskResult.score,
+              category: riskResult.category,
+              reason: riskResult.reason,
+              factors: riskResult.factors,
+              estimatedRemainingDays: nextRemainingDays,
+              deadlineAtSnapshot: existing.deadlineAt,
+              statusAtSnapshot: nextStatus,
+              modelVersion: riskResult.modelVersion,
+              assessedAt: now,
+            },
+          });
+        }
+
         await tx.order.update({
           where: { id: existing.id },
           data: {
+            status: nextStatus,
             quantity: nextQuantity,
             remainingQty: nextRemainingQty,
             estimatedDurationDays: nextDurationDays,
@@ -778,6 +1134,249 @@ router.put(
     }
   },
 );
+
+router.post(
+  "/:id/shipments",
+  requireAdmin,
+  validateBody(createShipmentSchema),
+  async (req, res, next) => {
+    try {
+      const identifier = decodeURIComponent(String(req.params.id));
+      const existing = await prisma.order.findFirst({
+        where: { OR: [{ orderCode: identifier }, { id: identifier }] },
+        include: {
+          product: true,
+          shipments: true,
+          items: { select: { isCompleted: true } },
+        },
+      });
+
+      if (!existing) {
+        next(notFound(`Pesanan "${identifier}" tidak ditemukan.`));
+        return;
+      }
+
+      const body = req.body as {
+        quantity: number;
+        shippedAt?: string;
+        recipientName?: string | null;
+        courier?: string | null;
+        trackingNumber?: string | null;
+        notes?: string | null;
+      };
+
+      const shipCheck = getMaxShippableQty(existing);
+      if (shipCheck.maxShippable <= 0) {
+        next(badRequest(shipCheck.reason || "Pesanan belum memiliki item siap kirim."));
+        return;
+      }
+
+      if (body.quantity > shipCheck.remainingShipment) {
+        next(
+          badRequest(
+            `Jumlah kirim (${body.quantity} pcs) melebihi sisa pengiriman (${shipCheck.remainingShipment} pcs).`,
+          ),
+        );
+        return;
+      }
+
+      if (body.quantity > shipCheck.maxShippable) {
+        next(
+          badRequest(
+            `Jumlah kirim (${body.quantity} pcs) melebihi item yang selesai diproduksi (siap kirim: ${shipCheck.maxShippable} pcs dari ${shipCheck.producedCount}/${existing.quantity} selesai).`,
+          ),
+        );
+        return;
+      }
+
+      const now = new Date();
+      const shippedAt = body.shippedAt ? new Date(`${body.shippedAt}T00:00:00.000Z`) : now;
+      const nextBatchNumber =
+        existing.shipments.reduce((max, s) => Math.max(max, s.batchNumber), 0) + 1;
+      const nextShippedQty = existing.shippedQty + body.quantity;
+      const remainingAfter = Math.max(0, existing.quantity - nextShippedQty);
+      const isFullyShipped = remainingAfter === 0;
+      const nextStatus = isFullyShipped ? OrderStatus.DIKIRIM : OrderStatus.DIKIRIM_SEBAGIAN;
+      const producedCount = shipCheck.producedCount;
+      const nextRemainingQty = isFullyShipped
+        ? 0
+        : Math.max(0, existing.quantity - producedCount);
+      const nextRemainingDays = isFullyShipped
+        ? 0
+        : nextRemainingQty === 0
+          ? 0
+          : Math.max(1, existing.estimatedRemainingDays);
+
+      const riskResult = await evaluateOrderRisk({
+        productName: existing.product.name,
+        status: nextStatus,
+        quantity: existing.quantity,
+        remainingQty: nextRemainingQty,
+        deadlineAt: existing.deadlineAt,
+        assessedAt: now,
+        estimatedDurationDays: existing.estimatedDurationDays,
+        estimatedRemainingDays: nextRemainingDays,
+        requiresEmbroidery: existing.product.requiresEmbroidery,
+        embroideryBatchSize: existing.product.embroideryBatchSize,
+      });
+
+      const updated = await prisma.$transaction(async (tx) => {
+        await tx.orderShipment.create({
+          data: {
+            orderId: existing.id,
+            batchNumber: nextBatchNumber,
+            quantity: body.quantity,
+            shippedAt,
+            recipientName: body.recipientName?.trim() || existing.customerName,
+            courier: body.courier?.trim() || null,
+            trackingNumber: body.trackingNumber?.trim() || null,
+            notes: body.notes?.trim() || null,
+            createdById: req.user!.id,
+          },
+        });
+
+        await tx.orderStatusHistory.create({
+          data: {
+            orderId: existing.id,
+            fromStatus: existing.status,
+            toStatus: nextStatus,
+            note: isFullyShipped
+              ? `Catat Pengiriman tahap #${nextBatchNumber} (${body.quantity} pcs) — seluruh ${existing.quantity} pcs terkirim.`
+              : `Catat Pengiriman tahap #${nextBatchNumber} (${body.quantity} pcs) — terkirim ${nextShippedQty}/${existing.quantity} pcs, sisa ${remainingAfter} pcs.`,
+            changedById: req.user!.id,
+            changedAt: now,
+          },
+        });
+
+        await tx.riskAssessment.create({
+          data: {
+            orderId: existing.id,
+            score: riskResult.score,
+            category: riskResult.category,
+            reason: riskResult.reason,
+            factors: riskResult.factors,
+            estimatedRemainingDays: nextRemainingDays,
+            deadlineAtSnapshot: existing.deadlineAt,
+            statusAtSnapshot: nextStatus,
+            modelVersion: riskResult.modelVersion,
+            assessedAt: now,
+          },
+        });
+
+        return tx.order.update({
+          where: { id: existing.id },
+          data: {
+            shippedQty: nextShippedQty,
+            remainingQty: nextRemainingQty,
+            estimatedRemainingDays: nextRemainingDays,
+            allowPartialDelivery: existing.allowPartialDelivery || !isFullyShipped,
+            status: nextStatus,
+            riskScore: riskResult.score,
+            riskCategory: riskResult.category,
+            riskReason: riskResult.reason,
+            riskAssessedAt: now,
+          },
+          include: orderDetailInclude,
+        });
+      });
+
+      res.status(201).json({
+        success: true,
+        order: mapOrderDetail(updated),
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete("/:id/shipments/:shipmentId", requireAdmin, async (req, res, next) => {
+  try {
+    const identifier = decodeURIComponent(String(req.params.id));
+    const shipmentId = String(req.params.shipmentId);
+    const existing = await prisma.order.findFirst({
+      where: { OR: [{ orderCode: identifier }, { id: identifier }] },
+      include: {
+        product: true,
+        shipments: true,
+        items: { select: { isCompleted: true } },
+      },
+    });
+
+    if (!existing) {
+      next(notFound(`Pesanan "${identifier}" tidak ditemukan.`));
+      return;
+    }
+
+    const targetShipment = existing.shipments.find((s) => s.id === shipmentId);
+    if (!targetShipment) {
+      next(notFound("Catatan tahap pengiriman tidak ditemukan."));
+      return;
+    }
+
+    const nextShippedQty = Math.max(0, existing.shippedQty - targetShipment.quantity);
+    const producedCount = getProducedCompletedCount(existing);
+    const allProduced = producedCount >= existing.quantity;
+    const nextStatus =
+      nextShippedQty === 0
+        ? allProduced
+          ? OrderStatus.SELESAI
+          : OrderStatus.PRODUKSI
+        : nextShippedQty < existing.quantity
+          ? OrderStatus.DIKIRIM_SEBAGIAN
+          : OrderStatus.DIKIRIM;
+    const nextRemainingQty =
+      nextStatus === OrderStatus.DIKIRIM || allProduced
+        ? 0
+        : Math.max(1, existing.quantity - producedCount);
+    const now = new Date();
+
+    const riskResult = await evaluateOrderRisk({
+      productName: existing.product.name,
+      status: nextStatus,
+      quantity: existing.quantity,
+      remainingQty: nextRemainingQty,
+      deadlineAt: existing.deadlineAt,
+      assessedAt: now,
+      estimatedDurationDays: existing.estimatedDurationDays,
+      estimatedRemainingDays:
+        nextStatus === OrderStatus.SELESAI ? 0 : Math.max(1, existing.estimatedRemainingDays || 3),
+      requiresEmbroidery: existing.product.requiresEmbroidery,
+      embroideryBatchSize: existing.product.embroideryBatchSize,
+    });
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.orderShipment.delete({ where: { id: shipmentId } });
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId: existing.id,
+          fromStatus: existing.status,
+          toStatus: nextStatus,
+          note: `Tahap pengiriman #${targetShipment.batchNumber} (${targetShipment.quantity} pcs) dibatalkan admin.`,
+          changedById: req.user!.id,
+          changedAt: now,
+        },
+      });
+      return tx.order.update({
+        where: { id: existing.id },
+        data: {
+          shippedQty: nextShippedQty,
+          remainingQty: nextRemainingQty,
+          status: nextStatus,
+          riskScore: riskResult.score,
+          riskCategory: riskResult.category,
+          riskReason: riskResult.reason,
+          riskAssessedAt: now,
+        },
+        include: orderDetailInclude,
+      });
+    });
+
+    res.json({ success: true, order: mapOrderDetail(updated) });
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.post("/:id/risk/reassess", requireAdmin, async (req, res, next) => {
   try {

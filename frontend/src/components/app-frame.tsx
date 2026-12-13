@@ -14,6 +14,8 @@ function pageFromPath(pathname: string): Page {
   if (pathname === "/orders/new") return "add";
   if (pathname.startsWith("/orders/")) return "detail";
   if (pathname.startsWith("/orders")) return "orders";
+  if (pathname.startsWith("/customers/")) return "customerDetail";
+  if (pathname.startsWith("/customers")) return "customers";
   if (pathname.startsWith("/finance")) return "finance";
   if (pathname.startsWith("/ai")) return "ai";
   if (pathname.startsWith("/queue")) return "queue";

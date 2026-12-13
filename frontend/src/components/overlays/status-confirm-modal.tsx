@@ -56,26 +56,18 @@ export function StatusConfirmModal({
           {skippedStages.length > 0 && (
             <div className="status-confirm-alert warn">
               <Icon name="bell" size={15} />
-              <span>
-                Anda melompati tahap: <b>{skippedStages.join(", ")}</b>. Pastikan tahapan
-                sebelumnya memang sudah tuntas.
-              </span>
+              <span>Melewati: <b>{skippedStages.join(", ")}</b></span>
             </div>
           )}
           {isFinishing && (
             <div className="status-confirm-alert info">
               <Icon name="check" size={15} />
-              <span>
-                Sisa produksi otomatis menjadi <b>0 pcs</b> dan seluruh rincian item akan ditandai
-                selesai.
-              </span>
+              <span>Sisa produksi menjadi <b>0 pcs</b></span>
             </div>
           )}
           <div className="status-confirm-alert lock">
             <Icon name="clock" size={15} />
-            <span>
-              Status yang sudah maju <b>tidak dapat dikembalikan</b> ke tahap sebelumnya.
-            </span>
+            <span>Status tidak dapat dimundurkan</span>
           </div>
         </div>
 

@@ -5,6 +5,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { XMLParser } from "fast-xml-parser";
 import {
   AiParseStatus,
+  KnowledgeCategory,
   MessageIntent,
   OrderChannel,
   OrderStatus,
@@ -14,9 +15,12 @@ import {
   RiskCategory,
   SleeveType,
   UserRole,
+  WhatsappDeliveryStatus,
+  WhatsappDirection,
 } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
 import { evaluateOrderRisk } from "../src/lib/risk-service";
+import { computeTextEmbedding, EMBEDDING_DIM } from "../src/lib/vector-search";
 
 const prisma = new PrismaClient();
 
@@ -952,6 +956,48 @@ async function main() {
       `✔ Seluruh ${dataset.orders.length} pesanan dari dataset sudah ada di database (skipped).`,
     );
   } else {
+    // Pastikan semua customer unik pada rowsToInsert sudah ada di tabel customers
+    const existingCustomers = await prisma.customer.findMany({
+      select: { id: true, normalizedName: true, customerCode: true },
+    });
+    const customerByNormalized = new Map(
+      existingCustomers.map((c) => [c.normalizedName, c.id]),
+    );
+    let nextCustNum = existingCustomers.reduce((max, c) => {
+      const n = Number(c.customerCode.replace(/^CUST-/i, ""));
+      return Number.isFinite(n) && n > max ? n : max;
+    }, 0);
+
+    const newCustomers: Prisma.CustomerCreateManyInput[] = [];
+    const seenNewNorm = new Set<string>();
+    for (const row of rowsToInsert) {
+      const norm = row.customerName.trim().toLowerCase();
+      if (!customerByNormalized.has(norm) && !seenNewNorm.has(norm)) {
+        seenNewNorm.add(norm);
+        nextCustNum += 1;
+        newCustomers.push({
+          customerCode: `CUST-${String(nextCustNum).padStart(4, "0")}`,
+          name: row.customerName.trim(),
+          normalizedName: norm,
+          organization: row.customerName.trim(),
+          phone: `62857${String(10000000 + nextCustNum).slice(-8)}`,
+        });
+      }
+    }
+
+    if (newCustomers.length > 0) {
+      await createManyChunked(newCustomers, (chunk) =>
+        prisma.customer.createMany({ data: chunk, skipDuplicates: true }),
+      );
+      const refreshedCustomers = await prisma.customer.findMany({
+        select: { id: true, normalizedName: true },
+      });
+      for (const c of refreshedCustomers) {
+        customerByNormalized.set(c.normalizedName, c.id);
+      }
+      console.log(`✔ ${newCustomers.length} data customer berhasil disimpan.`);
+    }
+
     const orderCreateRows: Prisma.OrderCreateManyInput[] = [];
     const riskModelByRef = new Map<number, string>();
 
@@ -961,6 +1007,11 @@ async function main() {
         throw new Error(
           `Produk "${row.productName}" (baris ${row.sourceRowRef}) belum terdaftar di master products.`,
         );
+      }
+
+      const customerId = customerByNormalized.get(row.customerName.trim().toLowerCase());
+      if (!customerId) {
+        throw new Error(`Customer "${row.customerName}" gagal dipetakan saat seed.`);
       }
 
       const remainingQty = computeRemainingQty(
@@ -1006,12 +1057,15 @@ async function main() {
       orderCreateRows.push({
         orderCode: `GSP-${orderSeq}`,
         taskName: row.taskName,
+        customerId,
         customerName: row.customerName,
         channel: OrderChannel.WHATSAPP,
         productId: product.id,
         unitPrice: row.unitPrice,
         quantity: row.quantity,
         remainingQty,
+        shippedQty: row.status === OrderStatus.DIKIRIM ? row.quantity : 0,
+        allowPartialDelivery: false,
         status: row.status,
         paymentStatus: row.paymentStatus,
         receivedAt: row.receivedAt,
@@ -1194,6 +1248,152 @@ async function main() {
       }),
     });
     console.log(`✔ ${nonOrderToInsert.length} contoh log intent non-pesanan disimpan.`);
+  }
+
+  // 5. Seed sampel pengiriman bertahap (DIKIRIM_SEBAGIAN) agar demo mudah dipantau
+  const existingShipments = await prisma.orderShipment.count();
+  if (existingShipments === 0) {
+    const candidatePartial = await prisma.order.findFirst({
+      where: { status: OrderStatus.PRODUKSI, quantity: { gte: 20 } },
+      orderBy: { deadlineAt: "asc" },
+    });
+    if (candidatePartial) {
+      const firstBatchQty = Math.max(5, Math.floor(candidatePartial.quantity * 0.4));
+      const remainingShipment = candidatePartial.quantity - firstBatchQty;
+      await prisma.$transaction([
+        prisma.orderShipment.create({
+          data: {
+            orderId: candidatePartial.id,
+            batchNumber: 1,
+            quantity: firstBatchQty,
+            shippedAt: new Date(Date.now() - DAY_MS),
+            recipientName: candidatePartial.customerName,
+            courier: "JNE Reguler (Gratis Ongkir Jawa)",
+            trackingNumber: "JNE-GSP-DEMO-01",
+            notes: `Pengiriman tahap 1 (${firstBatchQty} pcs) sesuai permintaan customer; sisa ${remainingShipment} pcs masih diproduksi.`,
+            createdById: admin.id,
+          },
+        }),
+        prisma.order.update({
+          where: { id: candidatePartial.id },
+          data: {
+            status: OrderStatus.DIKIRIM_SEBAGIAN,
+            shippedQty: firstBatchQty,
+            remainingQty: Math.min(candidatePartial.remainingQty, remainingShipment),
+            allowPartialDelivery: true,
+          },
+        }),
+        prisma.orderStatusHistory.create({
+          data: {
+            orderId: candidatePartial.id,
+            fromStatus: OrderStatus.PRODUKSI,
+            toStatus: OrderStatus.DIKIRIM_SEBAGIAN,
+            note: `Pengiriman tahap 1 (${firstBatchQty} pcs) dikirim lebih awal; sisa kirim ${remainingShipment} pcs.`,
+            changedById: admin.id,
+          },
+        }),
+      ]);
+      console.log(
+        `✔ Sampel pengiriman bertahap dicatat pada ${candidatePartial.orderCode} (${firstBatchQty}/${candidatePartial.quantity} pcs).`,
+      );
+    }
+  }
+
+  // 6. Seed basis pengetahuan GSP Apparel untuk Vector Search (pgvector / fallback cosine) & RAG Chatbot
+  const existingKnowledge = await prisma.knowledgeDocument.count();
+  if (existingKnowledge === 0) {
+    const knowledgeSeeds: Array<{
+      title: string;
+      category: KnowledgeCategory;
+      content: string;
+    }> = [
+      {
+        title: "Katalog Kemeja PDH Organisasi",
+        category: KnowledgeCategory.PRODUK,
+        content:
+          "Kemeja PDH Organisasi bahan American Drill atau Nagata Drill, estimasi harga Rp125.000–Rp145.000/pcs, estimasi produksi 7–17 hari kerja tergantung antrean bordir (kapasitas mesin bordir 12 pcs per proses). Minimal order direkomendasikan 12 pcs.",
+      },
+      {
+        title: "Katalog Jaket Angkatan & Vest",
+        category: KnowledgeCategory.PRODUK,
+        content:
+          "Jaket Angkatan (Taslan/Fleece/Baby Canvas) estimasi Rp175.000–Rp210.000/pcs dengan estimasi pengerjaan 9–22 hari. Vest organisasi estimasi Rp120.000–Rp145.000/pcs, pengerjaan 6–15 hari. Membutuhkan proses bordir logo.",
+      },
+      {
+        title: "Katalog Kaos, Lanyard, ID Card, Plakat & Pin",
+        category: KnowledgeCategory.PRODUK,
+        content:
+          "Kaos Cotton Combed 24s/30s (4–11 hari, Rp65.000–Rp95.000/pcs), Lanyard printing custom (3–11 hari, Rp15.000–Rp22.000/pcs), ID Card PVC (2–8 hari, Rp10.000–Rp18.000/pcs), Plakat akrilik/resin (4–10 hari, Rp85.000–Rp130.000/pcs), dan Pin peniti/bros (2–8 hari, Rp6.000–Rp12.000/pcs).",
+      },
+      {
+        title: "Kebijakan Pengiriman Bertahap & Gratis Ongkir Jawa",
+        category: KnowledgeCategory.SOP,
+        content:
+          "GSP Apparel menyediakan gratis ongkir untuk wilayah Pulau Jawa. Customer dapat meminta pengiriman bertahap (parsial) bila sebagian barang dibutuhkan lebih cepat untuk acara. Sisa pengiriman tetap dipantau hingga 100% pesanan terkirim.",
+      },
+      {
+        title: "Garansi Revisi & Komplain 5 Hari",
+        category: KnowledgeCategory.FAQ,
+        content:
+          "Pelanggan mendapatkan masa garansi revisi atau komplain maksimal 5 hari sejak barang diterima (misalnya bordir nama kurang rapi atau ukuran tidak sesuai daftar final). Admin akan segera menjadwalkan perbaikan prioritas.",
+      },
+      {
+        title: "Lokasi Toko, Jam Operasional & Alur Pemesanan",
+        category: KnowledgeCategory.FAQ,
+        content:
+          "GSP Apparel berlokasi di Gayamsari, Semarang. Buka Senin–Sabtu pukul 09.00–17.00 WIB. Alur pemesanan: kirim spesifikasi & tautan desain Google Drive via WhatsApp Business, konfirmasi harga dan DP minimal 50%, lalu pesanan masuk antrean produksi.",
+      },
+    ];
+
+    await prisma.knowledgeDocument.createMany({
+      data: knowledgeSeeds.map((item) => ({
+        title: item.title,
+        category: item.category,
+        content: item.content,
+        embedding: computeTextEmbedding(`${item.title} ${item.content}`, EMBEDDING_DIM) as unknown as Prisma.InputJsonValue,
+        embeddingDim: EMBEDDING_DIM,
+      })),
+    });
+    console.log(`✔ ${knowledgeSeeds.length} dokumen basis pengetahuan (Vector Search) disimpan.`);
+  }
+
+  // 7. Seed contoh percakapan WhatsApp Business & AI Chatbot
+  const existingWaCount = await prisma.whatsappMessage.count();
+  if (existingWaCount === 0) {
+    const sampleCustomer = await prisma.customer.findFirst({ orderBy: { createdAt: "asc" } });
+    const phone = sampleCustomer?.phone || "6285710000001";
+    const senderName = sampleCustomer?.name || "HMJ MANAJEMEN";
+    const now = Date.now();
+    await prisma.whatsappMessage.createMany({
+      data: [
+        {
+          customerId: sampleCustomer?.id ?? null,
+          phoneNumber: phone,
+          senderName,
+          direction: WhatsappDirection.INBOUND,
+          body: "Halo Kak, mau tanya estimasi harga dan lama pengerjaan Kemeja PDH Organisasi 40 pcs apakah bisa kirim bertahap?",
+          intent: MessageIntent.TANYA_PRODUK,
+          intentConfidence: 0.95,
+          isAutoReply: false,
+          deliveryStatus: WhatsappDeliveryStatus.RECEIVED,
+          createdAt: new Date(now - 3600_000),
+        },
+        {
+          customerId: sampleCustomer?.id ?? null,
+          phoneNumber: phone,
+          senderName: "GSP Apparel AI Chatbot",
+          direction: WhatsappDirection.OUTBOUND,
+          body: "Halo Kak! Untuk Kemeja PDH Organisasi (American/Nagata Drill) estimasi harga Rp125.000–Rp145.000/pcs dengan estimasi pengerjaan 7–17 hari kerja. Pengiriman bertahap (parsial) bisa kami bantu catat per tahap dan tersedia gratis ongkir wilayah Pulau Jawa. Boleh kirimkan tautan desain & target tanggal selesai ya Kak!",
+          intent: MessageIntent.TANYA_PRODUK,
+          intentConfidence: 0.95,
+          isAutoReply: true,
+          deliveryStatus: WhatsappDeliveryStatus.SIMULATED,
+          modelName: "seed-chatbot",
+          createdAt: new Date(now - 3590_000),
+        },
+      ],
+    });
+    console.log("✔ Contoh percakapan WhatsApp Business & AI Chatbot disimpan.");
   }
 
   const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);

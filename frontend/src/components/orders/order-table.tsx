@@ -47,7 +47,11 @@ export function OrderTable({
               <td>
                 <b>{o.quantity} pcs</b>
                 <ProgressBar completed={o.quantity - o.remaining} total={o.quantity} />
-                {o.detailsCount > o.quantity ? (
+                {o.shippedQty > 0 && o.remainingShipment > 0 ? (
+                  <small className="partial-ship-pill">
+                    Terkirim {o.shippedQty}/{o.quantity} · Sisa {o.remainingShipment} pcs
+                  </small>
+                ) : o.detailsCount > o.quantity ? (
                   <small className="detail-overflow">
                     Rincian {o.detailsCount}/{o.quantity} (melebihi)
                   </small>
@@ -70,7 +74,7 @@ export function OrderTable({
                 <DeadlineBadge deadline={o.deadline} />
               </td>
               <td onClick={(e) => e.stopPropagation()}>
-                <SelectStatus value={o.status} compact onChange={(s) => onStatus(o, s)} />
+                <SelectStatus value={o.status} order={o} compact onChange={(s) => onStatus(o, s)} />
               </td>
               <td>
                 {["Selesai", "Dikirim"].includes(o.status) ? (

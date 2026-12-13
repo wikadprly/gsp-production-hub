@@ -27,4 +27,10 @@ export const env = {
   // Model risiko keterlambatan juga dilayani ai-service (POST {AI_SERVICE_URL}/risk-score).
   riskServiceTimeoutMs: Math.max(1000, Number(process.env.RISK_SERVICE_TIMEOUT_MS || 5000)),
   riskStrictMode: process.env.RISK_STRICT_MODE === "true" || process.env.AI_STRICT_MODE === "true",
+  // Integrasi WhatsApp Business Cloud API (Meta)
+  whatsappAccessToken: (process.env.WHATSAPP_ACCESS_TOKEN || "").trim(),
+  whatsappPhoneNumberId: (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim(),
+  whatsappVerifyToken: (process.env.WHATSAPP_VERIFY_TOKEN || "gsp-apparel-wa-verify").trim(),
+  whatsappAppSecret: (process.env.WHATSAPP_APP_SECRET || "").trim(),
+  whatsappAutoReply: process.env.WHATSAPP_AUTO_REPLY !== "false",
 };

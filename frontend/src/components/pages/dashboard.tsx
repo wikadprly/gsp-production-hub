@@ -19,7 +19,7 @@ export function Dashboard({
 }: {
   data: DashboardResponse | null;
   navigate: (p: Page, id?: string) => void;
-  onFilter: (filter: "Minggu ini" | "Terlambat") => void;
+  onFilter: (filter: "Minggu ini" | "Terlambat" | "Pengiriman Bertahap") => void;
   onAi: (draft?: string) => void;
   loading: boolean;
   error?: string | null;
@@ -60,7 +60,7 @@ export function Dashboard({
     <>
       <PageTitle
         title="Dashboard Produksi"
-        subtitle={`Ringkasan ${stats.total.toLocaleString("id-ID")} pesanan GSP Apparel.`}
+        subtitle={`${stats.total.toLocaleString("id-ID")} pesanan`}
         action={
           <button className="primary-btn" onClick={() => navigate("add")}>
             <Icon name="plus" />
@@ -86,16 +86,12 @@ export function Dashboard({
             <h2>
               Rapikan Pesanan dengan AI <AiLabel />
             </h2>
-            <p>
-              Tempel pesan pelanggan untuk mengenali jenis pesan dan mengisi data pesanan secara
-              otomatis; Anda tetap meninjau sebelum disimpan.
-            </p>
           </div>
         </div>
         <textarea
           value={quickText}
           onChange={(event) => setQuickText(event.target.value)}
-          placeholder="Tempel pesan pesanan dari WhatsApp atau CSV di sini..."
+          placeholder="Tempel chat pesanan WhatsApp / CSV di sini..."
         />
         <div className="dashboard-ai-actions">
           <label>
@@ -119,11 +115,12 @@ export function Dashboard({
         </div>
       </section>
 
-      <div className="stats-grid stats-grid-5">
+      <div className="stats-grid stats-grid-6">
         <StatCard label="Pengajuan" value={stats.pengajuan} icon="bell" tone="slate" />
         <StatCard label="Diterima" value={stats.diterima} icon="clock" tone="blue" />
         <StatCard label="Produksi" value={stats.produksi} icon="queue" tone="amber" />
         <StatCard label="Selesai" value={stats.selesai} icon="check" tone="green" />
+        <StatCard label="Dikirim Sebagian" value={stats.dikirimSebagian} icon="truck" tone="teal" />
         <StatCard label="Dikirim" value={stats.dikirim} icon="box" tone="purple" />
       </div>
 
@@ -150,6 +147,28 @@ export function Dashboard({
           <strong>{stats.overdue.toLocaleString("id-ID")} pesanan</strong>
           <Icon name="arrow" />
         </button>
+        <button className="deadline-alert partial" onClick={() => onFilter("Pengiriman Bertahap")}>
+          <span className="alert-icon">
+            <Icon name="truck" />
+          </span>
+          <span>
+            <b>Sisa Pengiriman Bertahap</b>
+            <small>{stats.dikirimSebagian} pesanan aktif parsial</small>
+          </span>
+          <strong>{stats.remainingShipmentPcs.toLocaleString("id-ID")} pcs</strong>
+          <Icon name="arrow" />
+        </button>
+        <button className="deadline-alert customers-card" onClick={() => navigate("customers")}>
+          <span className="alert-icon">
+            <Icon name="users" />
+          </span>
+          <span>
+            <b>Customer Terdaftar</b>
+            <small>{stats.repeatCustomers.toLocaleString("id-ID")} pelanggan berulang</small>
+          </span>
+          <strong>{stats.totalCustomers.toLocaleString("id-ID")} customer</strong>
+          <Icon name="arrow" />
+        </button>
         <div className="production-load card">
           <span>
             <Icon name="queue" />
@@ -172,9 +191,9 @@ export function Dashboard({
         <section className="card ds-panel">
           <div className="card-heading">
             <div>
-              <h2>Analisis Risiko &amp; Rekomendasi</h2>
+              <h2>Analisis Risiko</h2>
               <p>
-                Rata-rata skor risiko pesanan aktif: <b>{dsInsights.averageActiveRiskScore}/100</b>
+                Rata-rata skor aktif: <b>{dsInsights.averageActiveRiskScore}/100</b>
               </p>
             </div>
           </div>
@@ -242,11 +261,10 @@ export function Dashboard({
         <section className="card intent-summary-panel">
           <div className="card-heading">
             <div>
-              <h2>Ringkasan Pesan Masuk</h2>
-              <p>Sebaran kategori pesan pelanggan yang diproses dengan AI.</p>
+              <h2>Pesan Masuk AI</h2>
             </div>
             <button type="button" className="text-btn" onClick={() => navigate("ai")}>
-              Riwayat AI <Icon name="arrow" size={16} />
+              Riwayat <Icon name="arrow" size={16} />
             </button>
           </div>
           <div className="intent-grid">
@@ -272,7 +290,6 @@ export function Dashboard({
         <div className="card-heading">
           <div>
             <h2>Antrean Prioritas</h2>
-            <p>5 pesanan aktif dengan skor risiko keterlambatan tertinggi.</p>
           </div>
           <button className="text-btn" onClick={() => navigate("queue")}>
             Lihat semua <Icon name="arrow" size={16} />

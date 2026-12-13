@@ -26,4 +26,10 @@ async def health_check() -> dict:
         "llm_configured": is_llm_configured(),
         "llm_model": settings.GEMINI_MODEL,
         "parser_prompt_version": settings.PARSER_PROMPT_VERSION,
+        "features": {
+            "parse_order": True,
+            "risk_score": True,
+            "whatsapp_chatbot": True,
+            "ai_reports": True,
+        },
     }

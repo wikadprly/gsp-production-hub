@@ -2,7 +2,9 @@ import { isoFromNow } from "@/lib/format";
 import type { PaymentStatusLabel } from "@/lib/types";
 
 export type OrderFormValues = {
+  customerId?: string;
   customer: string;
+  customerContact?: string;
   product: string;
   quantity: string;
   received: string;
@@ -12,11 +14,14 @@ export type OrderFormValues = {
   unitPrice: string;
   paymentStatus: PaymentStatusLabel;
   estimatedDurationDays: string;
+  allowPartialDelivery?: boolean;
   aiParseLogId?: string;
 };
 
 export const blankOrderForm = (): OrderFormValues => ({
+  customerId: "",
   customer: "",
+  customerContact: "",
   product: "",
   quantity: "",
   received: isoFromNow(0),
@@ -26,4 +31,5 @@ export const blankOrderForm = (): OrderFormValues => ({
   unitPrice: "",
   paymentStatus: "Belum Bayar",
   estimatedDurationDays: "",
+  allowPartialDelivery: false,
 });

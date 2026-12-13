@@ -165,11 +165,13 @@ export function calculateBaselineRisk(
 
 // Status pesanan backend -> nilai `progres` yang dikenal model risiko ai-service.
 // "Dikirim" tidak ada di data latih; secara produksi pesanan itu sudah Selesai.
+// "Dikirim Sebagian" masih memiliki sisa produksi/pengiriman sehingga dipetakan ke "Produksi".
 const STATUS_TO_PROGRES: Record<OrderStatus, "Pengajuan" | "Diterima" | "Produksi" | "Selesai"> = {
   PENGAJUAN: "Pengajuan",
   DITERIMA: "Diterima",
   PRODUKSI: "Produksi",
   SELESAI: "Selesai",
+  DIKIRIM_SEBAGIAN: "Produksi",
   DIKIRIM: "Selesai",
 };
 

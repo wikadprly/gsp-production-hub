@@ -29,17 +29,31 @@ export function OrderDetailsCard({
     setConfirmSync(false);
   }, [order.id, order.details, order.product]);
 
-  const validateNames = () => {
+  const validateRows = () => {
     const emptyNameIndex = rows.findIndex((r) => !r.name.trim());
     if (emptyNameIndex !== -1) {
       notify(`${cfg.nameLabel} pada baris ${emptyNameIndex + 1} wajib diisi.`, "error");
       return false;
     }
+    const emptySizeIndex = rows.findIndex((r) => !r.size.trim());
+    if (emptySizeIndex !== -1) {
+      notify(`${cfg.sizeLabel} pada baris ${emptySizeIndex + 1} wajib diisi.`, "error");
+      return false;
+    }
     return true;
   };
 
+  const completedCount = rows.filter((r) => r.completed).length;
+  const qtyMismatch = rows.length > 0 && rows.length !== order.quantity;
+  const lockedByShipped = order.shippedQty > 0 && completedCount < order.shippedQty;
+  const willDowngradeToProduksi =
+    order.status === "Selesai" && order.shippedQty === 0 && rows.length > 0 && completedCount < rows.length;
+  const emptyBlocked =
+    rows.length === 0 &&
+    ["Produksi", "Selesai", "Dikirim Sebagian", "Dikirim"].includes(order.status);
+
   const persist = async (syncQuantity: boolean) => {
-    if (!validateNames()) return;
+    if (!validateRows()) return;
     setSaving(true);
     try {
       const normalized = normalizeRowsForProduct(rows, order.product);
@@ -54,9 +68,20 @@ export function OrderDetailsCard({
   };
 
   const handleSaveClick = async () => {
-    if (!validateNames()) return;
-    if (rows.length > order.quantity) {
-      setConfirmSync(true);
+    if (!validateRows()) return;
+    if (lockedByShipped) {
+      notify(`Minimal ${order.shippedQty} item harus tetap selesai (sudah dikirim).`, "error");
+      return;
+    }
+    if (emptyBlocked) {
+      notify("Rincian tidak boleh kosong saat pesanan sudah masuk Produksi.", "error");
+      return;
+    }
+    if (qtyMismatch) {
+      notify(
+        `Jumlah rincian (${rows.length} item) belum sesuai dengan total pesanan (${order.quantity} pcs).`,
+        "error",
+      );
       return;
     }
     await persist(false);
@@ -64,7 +89,11 @@ export function OrderDetailsCard({
 
   const handleSyncQuantity = async (nextQty: number) => {
     if (nextQty <= 0) return;
-    if (!validateNames()) return;
+    if (nextQty < order.shippedQty) {
+      notify(`Jumlah minimal ${order.shippedQty} pcs (sudah dikirim).`, "error");
+      return;
+    }
+    if (!validateRows()) return;
     setConfirmSync(true);
   };
 
@@ -73,22 +102,29 @@ export function OrderDetailsCard({
       <div className="card-heading detail-card-heading">
         <div>
           <h2>{cfg.sectionTitle}</h2>
-          <p>{cfg.sectionSubtitle}</p>
         </div>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+          {dirty && willDowngradeToProduksi && (
+            <span className="partial-ship-pill" style={{ marginTop: 0 }}>
+              Status → Produksi
+            </span>
+          )}
           {dirty && (
             <button
               type="button"
               className="primary-btn"
               onClick={() => void handleSaveClick()}
-              disabled={saving}
+              disabled={saving || qtyMismatch || lockedByShipped || emptyBlocked}
+              title={
+                qtyMismatch
+                  ? `Jumlah rincian (${rows.length} item) belum sesuai total pesanan (${order.quantity} pcs).`
+                  : lockedByShipped
+                    ? `Minimal ${order.shippedQty} item sudah dikirim.`
+                    : undefined
+              }
             >
               <Icon name="check" />
-              {saving
-                ? "Menyimpan..."
-                : rows.length > order.quantity
-                  ? `Simpan & Ubah Jumlah (${rows.length} pcs)`
-                  : "Simpan Rincian"}
+              {saving ? "Menyimpan..." : "Simpan Rincian"}
             </button>
           )}
           <button
@@ -100,7 +136,7 @@ export function OrderDetailsCard({
             }}
           >
             <Icon name="external" />
-            Unduh/Cetak Rincian
+            Cetak
           </button>
         </div>
       </div>
@@ -113,9 +149,10 @@ export function OrderDetailsCard({
         total={order.quantity}
         product={order.product}
         showCompletion
+        minCompletedLocked={order.shippedQty}
         onAiPaste={() => setPasteNames(true)}
         onSyncQuantity={(nextQty) => void handleSyncQuantity(nextQty)}
-        syncQuantityLabel={`Simpan & samakan jumlah (${rows.length} pcs)`}
+        syncQuantityLabel={`Samakan (${rows.length} pcs)`}
       />
       {pasteNames && (
         <PasteNamesModal

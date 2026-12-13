@@ -18,6 +18,7 @@ export function DetailsEditor({
   showSummary = true,
   onAiPaste,
   showCompletion = false,
+  minCompletedLocked = 0,
   onSyncQuantity,
   syncQuantityLabel,
 }: {
@@ -28,6 +29,7 @@ export function DetailsEditor({
   showSummary?: boolean;
   onAiPaste?: () => void;
   showCompletion?: boolean;
+  minCompletedLocked?: number;
   onSyncQuantity?: (nextQty: number) => void;
   syncQuantityLabel?: string;
 }) {
@@ -108,25 +110,35 @@ export function DetailsEditor({
     lastClickedRef.current = null;
   }, [query, sizeFilter, sleeveFilter, statusFilter, sortBy]);
 
-  const setCompletion = (predicate: (row: DetailRow) => boolean, completed: boolean) =>
-    onChange(rows.map((row) => (predicate(row) ? { ...row, completed } : row)));
+  const setCompletion = (predicate: (row: DetailRow) => boolean, completed: boolean) => {
+    const nextRows = rows.map((row) => (predicate(row) ? { ...row, completed } : row));
+    if (!completed && minCompletedLocked > 0) {
+      const nextCompleted = nextRows.filter((r) => r.completed).length;
+      if (nextCompleted < minCompletedLocked) return;
+    }
+    onChange(nextRows);
+  };
 
   const toggleCompletion = (position: number, shiftKey: boolean) => {
     const target = visible[position];
     if (!target) return;
     const nextCompleted = !target.row.completed;
+    let nextRows: DetailRow[];
     if (shiftKey && lastClickedRef.current !== null && lastClickedRef.current !== position) {
       const start = Math.min(lastClickedRef.current, position);
       const end = Math.max(lastClickedRef.current, position);
       const ids = new Set(visible.slice(start, end + 1).map((item) => item.row.id));
-      onChange(
-        rows.map((row) => (ids.has(row.id) ? { ...row, completed: nextCompleted } : row)),
-      );
+      nextRows = rows.map((row) => (ids.has(row.id) ? { ...row, completed: nextCompleted } : row));
     } else {
-      onChange(
-        rows.map((row) => (row.id === target.row.id ? { ...row, completed: nextCompleted } : row)),
+      nextRows = rows.map((row) =>
+        row.id === target.row.id ? { ...row, completed: nextCompleted } : row,
       );
     }
+    if (!nextCompleted && minCompletedLocked > 0) {
+      const nextDoneCount = nextRows.filter((r) => r.completed).length;
+      if (nextDoneCount < minCompletedLocked) return;
+    }
+    onChange(nextRows);
     lastClickedRef.current = position;
   };
 
@@ -143,10 +155,9 @@ export function DetailsEditor({
           <div className="detail-tools">
             <div>
               <b>
-                {rows.length} dari {safeTotal} item terisi
+                {rows.length}/{safeTotal} item
                 {showCompletion && rows.length > 0 && ` · ${completedCount} selesai`}
               </b>
-              <span>{cfg.sectionSubtitle}</span>
             </div>
             <div>
               {onAiPaste && (
@@ -162,36 +173,16 @@ export function DetailsEditor({
             </div>
           </div>
 
-          {isOverflow && (
-            <div className="detail-count-warning is-error" role="alert">
+          {(isOverflow || isPartial) && (
+            <div className={`detail-count-warning ${isOverflow ? "is-error" : "is-error"}`} role="alert">
               <Icon name="bell" />
               <span>
-                <b>Jumlah rincian melebihi jumlah pesanan ({rows.length} &gt; {safeTotal} pcs)</b>
-                Rincian tidak boleh lebih banyak dari total pesanan. Kurangi {rows.length - safeTotal}{" "}
-                baris atau samakan jumlah pesanan menjadi {rows.length} pcs.
-              </span>
-              {onSyncQuantity && (
-                <button
-                  type="button"
-                  className="secondary-btn detail-sync-btn"
-                  onClick={() => onSyncQuantity(rows.length)}
-                >
-                  {syncQuantityLabel || `Samakan jumlah jadi ${rows.length} pcs`}
-                </button>
-              )}
-            </div>
-          )}
-
-          {isPartial && (
-            <div className="detail-count-warning">
-              <Icon name="bell" />
-              <span>
-                <b>Jumlah rincian belum sesuai jumlah pesanan</b>
-                Saat ini baru {rows.length} dari {safeTotal} pcs terisi ({safeTotal - rows.length}{" "}
-                pcs belum dirinci).
+                <b>
+                  Jumlah rincian ({rows.length} item) belum sesuai dengan total pesanan ({safeTotal} pcs).
+                </b>
               </span>
               <div className="detail-warning-actions">
-                {safeTotal - rows.length <= 50 && (
+                {isPartial && safeTotal - rows.length <= 50 && (
                   <button
                     type="button"
                     className="secondary-btn detail-sync-btn"
@@ -206,21 +197,10 @@ export function DetailsEditor({
                     className="secondary-btn detail-sync-btn"
                     onClick={() => onSyncQuantity(rows.length)}
                   >
-                    {syncQuantityLabel || `Samakan jadi ${rows.length} pcs`}
+                    {syncQuantityLabel || `Samakan (${rows.length} pcs)`}
                   </button>
                 )}
               </div>
-            </div>
-          )}
-
-          {showEmptyGarmentNotice && (
-            <div className="detail-count-warning is-info">
-              <Icon name="bell" />
-              <span>
-                <b>Rincian per orang belum diisi</b>
-                Pesanan berjumlah {safeTotal} pcs. Anda dapat mengisi rincian sekarang atau nanti
-                di halaman detail pesanan.
-              </span>
             </div>
           )}
 
@@ -304,7 +284,10 @@ export function DetailsEditor({
             <button
               type="button"
               className="secondary-btn"
-              disabled={!visible.some((v) => v.row.completed)}
+              disabled={
+                !visible.some((v) => v.row.completed) ||
+                (minCompletedLocked > 0 && completedCount <= minCompletedLocked)
+              }
               onClick={() => setCompletion((row) => visible.some((v) => v.row.id === row.id), false)}
             >
               Batal terlihat
@@ -430,11 +413,22 @@ export function DetailsEditor({
                         <input
                           type="checkbox"
                           checked={Boolean(row.completed)}
+                          disabled={
+                            Boolean(row.completed) &&
+                            minCompletedLocked > 0 &&
+                            completedCount <= minCompletedLocked
+                          }
                           onChange={(e) =>
                             toggleCompletion(position, (e.nativeEvent as MouseEvent).shiftKey)
                           }
                           aria-label={`Tandai ${row.name || `baris ${index + 1}`} selesai`}
-                          title="Klik untuk toggle, Shift+klik untuk rentang"
+                          title={
+                            Boolean(row.completed) &&
+                            minCompletedLocked > 0 &&
+                            completedCount <= minCompletedLocked
+                              ? `Terkunci: ${minCompletedLocked} pcs sudah dikirim`
+                              : "Selesai produksi"
+                          }
                         />
                       </label>
                     </td>
@@ -489,7 +483,7 @@ export function DetailsEditor({
               <Icon name="trash" />
             </span>
             <h2>Hapus baris rincian?</h2>
-            <p>Rincian {deleteRow.name || "tanpa nama"} akan dihapus dari pesanan.</p>
+            <p>{deleteRow.name || "Baris tanpa nama"}</p>
             <div>
               <button type="button" className="secondary-btn" onClick={() => setDeleteRow(null)}>
                 Batal
@@ -502,17 +496,11 @@ export function DetailsEditor({
                   setDeleteRow(null);
                 }}
               >
-                Ya, Hapus
+                Hapus
               </button>
             </div>
           </div>
         </div>
-      )}
-      {showCompletion && (
-        <p className="detail-hint">
-          Tip: klik kotak "Selesai" untuk satu item, atau <b>Shift + klik</b> untuk menandai banyak
-          sekaligus. Klik <b>Simpan Rincian</b> untuk menyimpan progres.
-        </p>
       )}
     </div>
   );

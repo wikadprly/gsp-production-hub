@@ -10,7 +10,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { authApi, ordersApi, productsApi } from "@/lib/api";
 import { extractApiError } from "@/lib/api-client";
-import { STATUSES } from "@/lib/constants";
+import { getNextManualStatus } from "@/lib/order-rules";
 import type { OrderFormValues } from "@/lib/order-form";
 import type { PendingStatusChange } from "@/components/overlays/status-confirm-modal";
 import type {
@@ -24,7 +24,25 @@ import type {
 } from "@/lib/types";
 
 type ToastState = { message: string; type: "success" | "error" | "info" };
-type OrderPreset = "Minggu ini" | "Terlambat" | null;
+type OrderPreset = "Minggu ini" | "Terlambat" | "Pengiriman Bertahap" | null;
+
+type OrderMetaPatch = {
+  customerId?: string;
+  customer?: string;
+  customerContact?: string;
+  taskName?: string;
+  product?: string;
+  quantity?: number;
+  received?: string;
+  deadline?: string;
+  estimatedDurationDays?: number;
+  unitPrice?: number;
+  paymentStatus?: PaymentStatusLabel;
+  remaining?: number;
+  allowPartialDelivery?: boolean;
+  notes?: string;
+  design?: string;
+};
 
 type AppContextValue = {
   user: AuthUser | null;
@@ -33,6 +51,7 @@ type AppContextValue = {
   products: ProductItem[];
   refreshKey: number;
   orderPreset: OrderPreset;
+  orderPrefill: Partial<OrderFormValues> | null;
   aiDraft: string;
   guideOpen: boolean;
   deleteOrder: Order | null;
@@ -62,13 +81,23 @@ type AppContextValue = {
     details: DetailRow[],
     syncQuantity?: boolean,
   ) => Promise<Order | null>;
-  updateOrderMeta: (
+  updateOrderMeta: (id: string, patch: OrderMetaPatch) => Promise<Order | null>;
+  addOrderShipment: (
     id: string,
-    patch: { paymentStatus?: PaymentStatusLabel; remaining?: number; notes?: string; design?: string },
+    payload: {
+      quantity: number;
+      shippedAt?: string;
+      recipientName?: string;
+      courier?: string;
+      trackingNumber?: string;
+      notes?: string;
+    },
   ) => Promise<Order | null>;
+  removeOrderShipment: (id: string, shipmentId: string) => Promise<Order | null>;
   reassessOrderRisk: (id: string) => Promise<Order | null>;
   setDeleteOrder: (order: Order | null) => void;
   setOrderPreset: (preset: OrderPreset) => void;
+  setOrderPrefill: (prefill: Partial<OrderFormValues> | null) => void;
   setAiDraft: (draft: string) => void;
   openGuide: () => void;
   closeGuide: () => void;
@@ -86,6 +115,8 @@ export function useApp() {
 const PAGE_PATHS: Record<Page, string> = {
   dashboard: "/",
   orders: "/orders",
+  customers: "/customers",
+  customerDetail: "/customers",
   finance: "/finance",
   add: "/orders/new",
   ai: "/ai",
@@ -107,6 +138,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const statusResolverRef = useRef<((order: Order | null) => void) | null>(null);
   const [orderPreset, setOrderPreset] = useState<OrderPreset>(null);
+  const [orderPrefill, setOrderPrefill] = useState<Partial<OrderFormValues> | null>(null);
   const [aiDraft, setAiDraft] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -174,6 +206,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         routerNavigate(`/orders/${encodeURIComponent(id)}`);
         return;
       }
+      if (next === "customerDetail" && id) {
+        routerNavigate(`/customers/${encodeURIComponent(id)}`);
+        return;
+      }
       routerNavigate(PAGE_PATHS[next] ?? "/");
     },
     [routerNavigate],
@@ -211,8 +247,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       meta?: { from?: Status; customer?: string },
     ): Promise<Order | null> => {
       const from = meta?.from ?? "Pengajuan";
-      if (meta?.from && STATUSES.indexOf(status) <= STATUSES.indexOf(meta.from)) {
-        notify("Status hanya dapat maju ke tahap berikutnya.", "error");
+      if (status === "Dikirim Sebagian" || status === "Dikirim") {
+        notify("Gunakan fitur Catat Pengiriman untuk memperbarui status kirim.", "error");
+        return null;
+      }
+      if (meta?.from && getNextManualStatus(meta.from) !== status) {
+        notify("Status wajib maju satu tahap berurutan.", "error");
         return null;
       }
 
@@ -279,7 +319,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ): Promise<Order | null> => {
       try {
         const { order } = await ordersApi.create({
+          customerId: form.customerId || undefined,
           customer: form.customer,
+          customerContact: form.customerContact || undefined,
           product: form.product,
           quantity: Number(form.quantity),
           received: form.received,
@@ -291,9 +333,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           estimatedDurationDays: form.estimatedDurationDays
             ? Number(form.estimatedDurationDays)
             : undefined,
+          allowPartialDelivery: Boolean(form.allowPartialDelivery),
           aiParseLogId: form.aiParseLogId,
           details,
         });
+        setOrderPrefill(null);
         setRefreshKey((v) => v + 1);
         notify(`Pesanan ${order.id} berhasil disimpan`);
         navigate(openDetail ? "detail" : "orders", openDetail ? order.id : undefined);
@@ -326,15 +370,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const updateOrderMeta = useCallback(
-    async (
-      id: string,
-      patch: {
-        paymentStatus?: PaymentStatusLabel;
-        remaining?: number;
-        notes?: string;
-        design?: string;
-      },
-    ): Promise<Order | null> => {
+    async (id: string, patch: OrderMetaPatch): Promise<Order | null> => {
       try {
         const order = await ordersApi.updateMeta(id, patch);
         setRefreshKey((v) => v + 1);
@@ -342,6 +378,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return order;
       } catch (err) {
         notify(extractApiError(err, "Gagal memperbarui data pesanan."), "error");
+        return null;
+      }
+    },
+    [notify],
+  );
+
+  const addOrderShipment = useCallback(
+    async (
+      id: string,
+      payload: {
+        quantity: number;
+        shippedAt?: string;
+        recipientName?: string;
+        courier?: string;
+        trackingNumber?: string;
+        notes?: string;
+      },
+    ): Promise<Order | null> => {
+      try {
+        const order = await ordersApi.addShipment(id, payload);
+        setRefreshKey((v) => v + 1);
+        notify(
+          order.remainingShipment === 0
+            ? `Pengiriman selesai! Seluruh ${order.quantity} pcs telah terkirim.`
+            : `Pengiriman ${payload.quantity} pcs dicatat. Sisa pengiriman: ${order.remainingShipment} pcs.`,
+        );
+        return order;
+      } catch (err) {
+        notify(extractApiError(err, "Gagal mencatat tahap pengiriman."), "error");
+        return null;
+      }
+    },
+    [notify],
+  );
+
+  const removeOrderShipment = useCallback(
+    async (id: string, shipmentId: string): Promise<Order | null> => {
+      try {
+        const order = await ordersApi.removeShipment(id, shipmentId);
+        setRefreshKey((v) => v + 1);
+        notify("Catatan tahap pengiriman berhasil dibatalkan.");
+        return order;
+      } catch (err) {
+        notify(extractApiError(err, "Gagal membatalkan tahap pengiriman."), "error");
         return null;
       }
     },
@@ -392,6 +472,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     products,
     refreshKey,
     orderPreset,
+    orderPrefill,
     aiDraft,
     guideOpen,
     deleteOrder,
@@ -410,9 +491,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saveOrder,
     updateDetails,
     updateOrderMeta,
+    addOrderShipment,
+    removeOrderShipment,
     reassessOrderRisk,
     setDeleteOrder,
     setOrderPreset,
+    setOrderPrefill,
     setAiDraft,
     openGuide: () => setGuideOpen(true),
     closeGuide: () => setGuideOpen(false),

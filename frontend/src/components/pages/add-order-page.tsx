@@ -1,36 +1,33 @@
 import type { DetailRow, Page, ProductItem } from "@/lib/types";
 import type { OrderFormValues } from "@/lib/order-form";
 import { PageTitle } from "@/components/ui/page-title";
-import { Icon } from "@/components/ui/icon";
 import { OrderForm } from "@/components/forms/order-form";
 
 export function AddOrderPage({
   products,
+  initial,
   onSave,
   navigate,
 }: {
   products: ProductItem[];
+  initial?: Partial<OrderFormValues> | null;
   onSave: (d: OrderFormValues, details: DetailRow[]) => Promise<unknown> | void;
   navigate: (p: Page) => void;
 }) {
   return (
     <>
       <PageTitle
-        title="Tambah Pesanan"
-        subtitle="Masukkan data pesanan baru. Skor risiko keterlambatan akan dihitung otomatis saat disimpan."
+        title={initial?.customerId ? `Pesanan Baru · ${initial.customer}` : "Tambah Pesanan"}
       />
       <section className="card form-card">
-        <div className="manual-form-heading">
-          <span>
-            <Icon name="box" />
-          </span>
-          <div>
-            <h2>Data Pesanan</h2>
-            <p>Isi informasi utama pesanan secara manual.</p>
-          </div>
-        </div>
         <div className="form-content">
-          <OrderForm products={products} onSave={onSave} onCancel={() => navigate("orders")} />
+          <OrderForm
+            key={initial ? `${initial.customerId || ""}-${initial.product || ""}-${initial.quantity || ""}` : "blank"}
+            initial={initial || undefined}
+            products={products}
+            onSave={onSave}
+            onCancel={() => navigate("orders")}
+          />
         </div>
       </section>
     </>
