@@ -3,8 +3,10 @@ import { Field } from "@/components/ui/field";
 
 export function Login({
   onLogin,
+  onBack,
 }: {
   onLogin: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  onBack?: () => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

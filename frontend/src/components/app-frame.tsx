@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useApp } from "@/components/app-provider";
 import { Login } from "@/components/auth/login";
@@ -8,6 +8,7 @@ import { ConfirmModal } from "@/components/overlays/confirm-modal";
 import { StatusConfirmModal } from "@/components/overlays/status-confirm-modal";
 import { Toast } from "@/components/overlays/toast";
 import type { Page } from "@/lib/types";
+import Portfolio from "../features/portfolio/pages/page";
 
 function pageFromPath(pathname: string): Page {
   if (pathname === "/") return "dashboard";
@@ -24,6 +25,7 @@ function pageFromPath(pathname: string): Page {
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const [publicPage, setPublicPage] = useState<"portfolio" | "login">("portfolio");
   const {
     user,
     loggedIn,
@@ -58,13 +60,27 @@ export function AppFrame({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!loggedIn) return <Login onLogin={login} />;
+  if (!loggedIn) {
+    return publicPage === "portfolio" ? (
+      <Portfolio onAdmin={() => setPublicPage("login")} />
+    ) : (
+      <Login onLogin={login} onBack={() => setPublicPage("portfolio")} />
+    );
+  }
 
   const page = pageFromPath(pathname);
 
   return (
     <div className="app-shell">
-      <Sidebar page={page} navigate={navigate} onGuide={openGuide} onLogout={logout} />
+      <Sidebar
+        page={page}
+        navigate={navigate}
+        onGuide={openGuide}
+        onLogout={() => {
+          setPublicPage("portfolio");
+          logout();
+        }}
+      />
       <div className="main-area">
         <Header user={user} onGuide={openGuide} />
         <main className="content">{children}</main>
