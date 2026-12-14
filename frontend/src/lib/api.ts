@@ -9,7 +9,6 @@ import type {
   CustomersListResponse,
   DashboardResponse,
   DetailRow,
-  KnowledgeDocumentItem,
   Order,
   OrdersListResponse,
   PaymentStatusLabel,
@@ -17,9 +16,6 @@ import type {
   QueueResponse,
   ServiceMode,
   Status,
-  VectorSearchStatus,
-  WhatsappMessageItem,
-  WhatsappStatusResponse,
 } from "./types";
 
 export const authApi = {
@@ -323,93 +319,6 @@ export const aiApi = {
   async removeReport(id: string) {
     const { data } = await apiClient.delete<{ ok: boolean; id: string }>(
       `/ai/reports/${encodeURIComponent(id)}`,
-    );
-    return data;
-  },
-  async searchKnowledge(params?: { q?: string; category?: string; limit?: number }) {
-    const { data } = await apiClient.get<{
-      query: string;
-      vectorStatus: VectorSearchStatus;
-      items: KnowledgeDocumentItem[];
-    }>("/ai/knowledge", { params });
-    return data;
-  },
-  async addKnowledge(payload: {
-    title: string;
-    category: "PRODUK" | "FAQ" | "SOP" | "RIWAYAT_PESANAN";
-    content: string;
-  }) {
-    const { data } = await apiClient.post<{ document: KnowledgeDocumentItem }>(
-      "/ai/knowledge",
-      payload,
-    );
-    return data.document;
-  },
-  async removeKnowledge(id: string) {
-    const { data } = await apiClient.delete<{ ok: boolean; id: string }>(
-      `/ai/knowledge/${encodeURIComponent(id)}`,
-    );
-    return data;
-  },
-};
-
-export const whatsappApi = {
-  async status() {
-    const { data } = await apiClient.get<WhatsappStatusResponse>("/whatsapp/status");
-    return data;
-  },
-  async saveConfig(payload: {
-    phoneNumberId?: string;
-    businessAccountId?: string;
-    accessToken?: string;
-    verifyToken?: string;
-    appSecret?: string;
-    autoReplyEnabled?: boolean;
-  }) {
-    const { data } = await apiClient.put<{
-      cloudApiConfigured: boolean;
-      autoReplyEnabled: boolean;
-      config: WhatsappStatusResponse["config"];
-    }>("/whatsapp/config", payload);
-    return data;
-  },
-  async testConnection() {
-    const { data } = await apiClient.post<{
-      verifiedName: string | null;
-      displayPhoneNumber: string | null;
-      qualityRating: string | null;
-      lastVerifiedAt: string | null;
-    }>("/whatsapp/test-connection");
-    return data;
-  },
-  async testSend(payload: { phoneNumber: string; text?: string }) {
-    const { data } = await apiClient.post<{ message: WhatsappMessageItem }>(
-      "/whatsapp/test-send",
-      payload,
-    );
-    return data.message;
-  },
-  async listMessages(params?: {
-    phoneNumber?: string;
-    customerId?: string;
-    filter?: "all" | "handoff" | "order" | "complaint";
-    limit?: number;
-  }) {
-    const { data } = await apiClient.get<{ items: WhatsappMessageItem[]; total: number }>(
-      "/whatsapp/messages",
-      { params },
-    );
-    return data;
-  },
-  async reply(payload: {
-    phoneNumber: string;
-    customerId?: string;
-    orderId?: string;
-    text: string;
-  }) {
-    const { data } = await apiClient.post<{ message: WhatsappMessageItem }>(
-      "/whatsapp/reply",
-      payload,
     );
     return data;
   },

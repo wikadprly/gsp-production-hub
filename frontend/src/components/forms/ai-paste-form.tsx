@@ -287,7 +287,7 @@ export function AiPasteForm({
               setChannel(e.target.value as "WHATSAPP" | "INSTAGRAM" | "OFFLINE" | "EXCEL")
             }
           >
-            <option value="WHATSAPP">WhatsApp Business</option>
+            <option value="WHATSAPP">WhatsApp</option>
             <option value="INSTAGRAM">Instagram DM</option>
             <option value="EXCEL">Baris Excel / CSV</option>
             <option value="OFFLINE">Catatan Toko Offline</option>

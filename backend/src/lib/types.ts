@@ -236,27 +236,6 @@ export type AiLogItem = {
   reviewedAt: string | null;
 };
 
-export type WhatsappMessageItem = {
-  id: string;
-  waMessageId: string | null;
-  customerId: string | null;
-  customerName: string | null;
-  orderId: string | null;
-  orderCode: string | null;
-  aiParseLogId: string | null;
-  phoneNumber: string;
-  senderName: string | null;
-  direction: "INBOUND" | "OUTBOUND";
-  body: string;
-  intent: MessageIntentLabel | null;
-  intentCode: "PEMESANAN" | "TANYA_PRODUK" | "KELUHAN" | "LAINNYA" | null;
-  intentConfidence: number | null;
-  isAutoReply: boolean;
-  handoffRequired: boolean;
-  deliveryStatus: "RECEIVED" | "SENT" | "SIMULATED" | "FAILED";
-  modelName: string | null;
-  createdAt: string;
-};
 
 export type AiReportItem = {
   id: string;
@@ -273,11 +252,3 @@ export type AiReportItem = {
   createdAt: string;
 };
 
-export type KnowledgeDocumentItem = {
-  id: string;
-  title: string;
-  category: "PRODUK" | "FAQ" | "SOP" | "RIWAYAT_PESANAN";
-  content: string;
-  similarity?: number;
-  updatedAt: string;
-};

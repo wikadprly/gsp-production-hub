@@ -514,7 +514,7 @@ function buildLocalChatbotFallback(params: {
 }
 
 /**
- * Pipeline tunggal WhatsApp Business + AI Chatbot melalui ai-service (`POST /chatbot/reply`),
+ * Pipeline AI Chatbot melalui ai-service (`POST /chatbot/reply`),
  * dengan fallback lokal bila ai-service sedang offline.
  */
 export async function generateChatbotReplyWithAi(params: {
@@ -639,48 +639,53 @@ export async function generateReportWithAi(params: {
     topCustomers?: Array<{ name: string; ordersCount: number; totalQty: number }>;
   };
   const risk = (params.metrics.risk ?? {}) as Record<string, number>;
-  const wa = (params.metrics.whatsappAi ?? {}) as Record<string, number>;
 
-  const title = `Laporan Operasional GSP Apparel — ${params.periodLabel}`;
+  const title = `Laporan Operasional GSP Apparel - ${params.periodLabel}`;
   const summary = `Periode ${params.periodLabel}: ${orders.totalInPeriod ?? 0} pesanan (${orders.totalQuantityInPeriod ?? 0} pcs), ${orders.activeTotal ?? 0} pesanan aktif (${risk.highRiskActive ?? 0} risiko tinggi), serta ${delivery.partialDeliveryOrders ?? 0} pesanan pengiriman bertahap (sisa kirim ${delivery.totalRemainingShipmentPcs ?? 0} pcs).`;
   const topLines =
     (customers.topCustomers ?? [])
       .slice(0, 5)
-      .map((c) => `- **${c.name}**: ${c.ordersCount} pesanan (${c.totalQty} pcs)`)
+      .map((c) => `- ${c.name}: ${c.ordersCount} pesanan (${c.totalQty} pcs)`)
       .join("\n") || "- Belum ada transaksi pelanggan pada periode ini.";
 
-  const contentMd = `# ${title}
-*Periode: ${params.dateFrom} s.d. ${params.dateTo}*
-${params.focusPrompt ? `\n> **Fokus Admin:** ${params.focusPrompt}\n` : ""}
-## Ringkasan Eksekutif
+  const content = `LAPORAN OPERASIONAL GSP APPAREL
+Periode Laporan: ${params.periodLabel}
+Rentang Data: ${params.dateFrom} s.d. ${params.dateTo}
+${params.focusPrompt ? `Fokus Evaluasi Admin: ${params.focusPrompt}\n` : ""}
+RINGKASAN EKSEKUTIF
 ${summary}
 
-## Kinerja Pesanan & Produksi
-- **Pesanan masuk periode ini:** ${orders.totalInPeriod ?? 0} pesanan (${orders.totalQuantityInPeriod ?? 0} pcs)
-- **Estimasi nilai pesanan:** Rp${Number(orders.estimatedRevenueInPeriod ?? 0).toLocaleString("id-ID")}
-- **Pesanan aktif saat ini:** ${orders.activeTotal ?? 0} pesanan
+KINERJA PESANAN & PRODUKSI
+Pesanan masuk periode ini: ${orders.totalInPeriod ?? 0} pesanan (${orders.totalQuantityInPeriod ?? 0} pcs)
+Estimasi nilai pesanan periode ini: Rp${Number(orders.estimatedRevenueInPeriod ?? 0).toLocaleString("id-ID")}
+Total pesanan aktif saat ini: ${orders.activeTotal ?? 0} pesanan
 
-## Monitoring Pengiriman Bertahap & Sisa Kirim
-- **Pesanan berstatus Dikirim Sebagian:** ${delivery.partialDeliveryOrders ?? 0} pesanan
-- **Total sisa barang belum dikirim:** ${delivery.totalRemainingShipmentPcs ?? 0} pcs
-- **Tahap pengiriman dicatat periode ini:** ${delivery.shipmentsRecordedInPeriod ?? 0} tahap
+MONITORING PENGIRIMAN BERTAHAP & SISA KIRIM
+Pesanan berstatus Dikirim Sebagian: ${delivery.partialDeliveryOrders ?? 0} pesanan
+Total sisa barang belum dikirim (pesanan parsial): ${delivery.totalRemainingShipmentPcs ?? 0} pcs
+Jumlah tahap pengiriman dicatat pada periode ini: ${delivery.shipmentsRecordedInPeriod ?? 0} tahap
 
-## Analisis Pelanggan & Repeat Order
-- **Total customer terdaftar:** ${customers.totalCustomers ?? 0}
-- **Customer repeat order (>= 2 pesanan):** ${customers.repeatCustomers ?? 0}
-- **Customer paling aktif:**
+ANALISIS PELANGGAN & REPEAT ORDER
+Total customer terdaftar: ${customers.totalCustomers ?? 0} customer
+Customer repeat order (>= 2 pesanan): ${customers.repeatCustomers ?? 0} customer
+Customer paling aktif:
 ${topLines}
 
-## Risiko Keterlambatan & Aktivitas WhatsApp/AI
-- **Pesanan risiko tinggi:** ${risk.highRiskActive ?? 0} · **Terlambat:** ${risk.overdueActive ?? 0}
-- **Estimasi beban mesin bordir aktif:** ${risk.activeEmbroideryBatches ?? 0} proses (@12 pcs/proses)
-- **Pesan WhatsApp Business tercatat:** ${wa.whatsappMessagesInPeriod ?? 0} (${wa.autoRepliesInPeriod ?? 0} balasan otomatis AI)
+RISIKO KETERLAMBATAN & KAPASITAS BORDIR
+Pesanan aktif risiko tinggi: ${risk.highRiskActive ?? 0} pesanan
+Pesanan aktif melewati tenggat: ${risk.overdueActive ?? 0} pesanan
+Estimasi beban mesin bordir aktif: ${risk.activeEmbroideryBatches ?? 0} proses (@12 pcs/proses)
+
+REKOMENDASI TINDAK LANJUT PRIORITAS
+1. Prioritaskan penjadwalan produksi & slot mesin bordir pada ${risk.highRiskActive ?? 0} pesanan risiko tinggi dan ${risk.overdueActive ?? 0} pesanan terlambat.
+2. Pantau penyelesaian sisa ${delivery.totalRemainingShipmentPcs ?? 0} pcs pada ${delivery.partialDeliveryOrders ?? 0} pesanan Pengiriman Bertahap.
+3. Berikan layanan cepat bagi ${customers.repeatCustomers ?? 0} pelanggan repeat order.
 `;
 
   return {
     title,
     summary,
-    contentMd: contentMd.trim(),
+    contentMd: content.trim(),
     serviceMode: "fallback",
     modelName: "backend-report-template-v1",
   };

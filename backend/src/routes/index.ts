@@ -8,7 +8,6 @@ import healthRoutes from "./health.routes";
 import ordersRoutes from "./orders.routes";
 import productsRoutes from "./products.routes";
 import queueRoutes from "./queue.routes";
-import whatsappRoutes from "./whatsapp.routes";
 
 const router = Router();
 
@@ -24,6 +23,5 @@ router.use("/dashboard", dashboardRoutes);
 router.use("/queue", queueRoutes);
 router.use("/orders", ordersRoutes);
 router.use("/ai", aiRoutes);
-router.use("/whatsapp", whatsappRoutes);
 
 export default router;

@@ -80,27 +80,6 @@ enum AiParseStatus {
   FAILED // Pemanggilan AI gagal atau teks tidak dikenali
 }
 
-/// Arah pesan pada integrasi WhatsApp Business & AI Chatbot.
-enum WhatsappDirection {
-  INBOUND // Pesan masuk dari customer
-  OUTBOUND // Balasan keluar (AI chatbot atau admin)
-}
-
-/// Status pengiriman pesan WhatsApp Business.
-enum WhatsappDeliveryStatus {
-  RECEIVED
-  SENT
-  SIMULATED
-  FAILED
-}
-
-/// Kategori dokumen basis pengetahuan untuk pencarian semantik (pgvector / vector search).
-enum KnowledgeCategory {
-  PRODUK
-  FAQ
-  SOP
-  RIWAYAT_PESANAN
-}
 
 // ============================================================================
 // MODELS
@@ -117,12 +96,11 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  orders           Order[]
-  statusChanges    OrderStatusHistory[]
-  aiParseLogs      AiParseLog[]
-  shipments        OrderShipment[]
-  whatsappMessages WhatsappMessage[]
-  aiReports        AiReport[]
+  orders        Order[]
+  statusChanges OrderStatusHistory[]
+  aiParseLogs   AiParseLog[]
+  shipments     OrderShipment[]
+  aiReports     AiReport[]
 
   @@map("users")
 }
@@ -136,16 +114,15 @@ model Customer {
   name           String // Nama pemesan / organisasi
   normalizedName String   @map("normalized_name") // Lowercase trimmed untuk pencocokan repeat order
   organization   String? // Instansi / kampus / perusahaan (opsional)
-  phone          String? // Nomor WhatsApp Business (sintetis pada demo)
+  phone          String? // Nomor WhatsApp (sintetis pada demo)
   email          String?
   address        String?  @db.Text // Alamat pengiriman utama
   notes          String?  @db.Text // Catatan preferensi customer
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  orders           Order[]
-  aiParseLogs      AiParseLog[]
-  whatsappMessages WhatsappMessage[]
+  orders      Order[]
+  aiParseLogs AiParseLog[]
 
   @@index([normalizedName])
   @@index([phone])
@@ -216,12 +193,11 @@ model Order {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  items            OrderItemDetail[]
-  shipments        OrderShipment[]
-  statusHistory    OrderStatusHistory[]
-  aiParseLogs      AiParseLog[]
-  riskAssessments  RiskAssessment[]
-  whatsappMessages WhatsappMessage[]
+  items           OrderItemDetail[]
+  shipments       OrderShipment[]
+  statusHistory   OrderStatusHistory[]
+  aiParseLogs     AiParseLog[]
+  riskAssessments RiskAssessment[]
 
   @@index([status])
   @@index([riskCategory, riskScore(sort: Desc)])
@@ -348,38 +324,7 @@ model RiskAssessment {
   @@map("risk_assessments")
 }
 
-/// Log percakapan WhatsApp Business yang terintegrasi langsung dengan AI Chatbot.
-/// Satu alur untuk pesan masuk, balasan otomatis AI, maupun tindak lanjut admin.
-model WhatsappMessage {
-  id                String                 @id @default(cuid())
-  waMessageId       String?                @unique @map("wa_message_id") // ID pesan dari Meta WhatsApp Cloud API
-  customerId        String?                @map("customer_id")
-  customer          Customer?              @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  orderId           String?                @map("order_id")
-  order             Order?                 @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  aiParseLogId      String?                @map("ai_parse_log_id")
-  phoneNumber       String                 @map("phone_number")
-  senderName        String?                @map("sender_name")
-  direction         WhatsappDirection
-  body              String                 @db.Text
-  intent            MessageIntent?
-  intentConfidence  Float?                 @map("intent_confidence")
-  isAutoReply       Boolean                @default(false) @map("is_auto_reply")
-  handoffRequired   Boolean                @default(false) @map("handoff_required")
-  deliveryStatus    WhatsappDeliveryStatus @default(RECEIVED) @map("delivery_status")
-  modelName         String?                @map("model_name")
-  metadata          Json?
-  sentById          String?                @map("sent_by_id")
-  sentBy            User?                  @relation(fields: [sentById], references: [id], onDelete: SetNull)
-  createdAt         DateTime               @default(now()) @map("created_at")
-
-  @@index([phoneNumber, createdAt(sort: Desc)])
-  @@index([customerId, createdAt(sort: Desc)])
-  @@index([direction])
-  @@map("whatsapp_messages")
-}
-
-/// Laporan otomatis produksi, pengiriman, customer, & WhatsApp yang dihasilkan AI.
+/// Laporan otomatis produksi, pengiriman, dan customer yang dihasilkan AI.
 model AiReport {
   id          String   @id @default(cuid())
   title       String
@@ -400,37 +345,3 @@ model AiReport {
   @@map("ai_reports")
 }
 
-/// Dokumen basis pengetahuan GSP Apparel untuk pencarian berbasis kemiripan (Vector Search / pgvector).
-/// Pada Supabase PostgreSQL dengan ekstensi pgvector aktif, kolom vector native disinkronkan lewat pgvector-setup.sql.
-model KnowledgeDocument {
-  id           String            @id @default(cuid())
-  title        String
-  category     KnowledgeCategory @default(FAQ)
-  content      String            @db.Text
-  metadata     Json?
-  embedding    Json? // Array float ternormalisasi (kompatibel lokal PostgreSQL & disinkronkan ke kolom pgvector di Supabase)
-  embeddingDim Int               @default(64) @map("embedding_dim")
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @updatedAt @map("updated_at")
-
-  @@index([category])
-  @@map("knowledge_documents")
-}
-
-/// Konfigurasi koneksi WhatsApp Business Cloud API (Meta) & kontrol AI Auto-Reply.
-model WhatsappConfig {
-  id                 String    @id @default("default")
-  phoneNumberId      String?   @map("phone_number_id")
-  businessAccountId  String?   @map("business_account_id")
-  accessToken        String?   @map("access_token") @db.Text
-  verifyToken        String    @default("gsp-apparel-wa-verify") @map("verify_token")
-  appSecret          String?   @map("app_secret") @db.Text
-  autoReplyEnabled   Boolean   @default(true) @map("auto_reply_enabled")
-  verifiedName       String?   @map("verified_name")
-  displayPhoneNumber String?   @map("display_phone_number")
-  qualityRating      String?   @map("quality_rating")
-  lastVerifiedAt     DateTime? @map("last_verified_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
-
-  @@map("whatsapp_configs")
-}

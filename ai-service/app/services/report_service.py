@@ -1,7 +1,7 @@
 """AI Automated Report Generator Service.
 
 Menyusun laporan manajerial produksi, pengiriman bertahap, pelanggan (repeat order),
-risiko keterlambatan, dan aktivitas WhatsApp/AI secara otomatis dengan Gemini + fallback template.
+dan risiko keterlambatan secara otomatis dengan Gemini + fallback template.
 """
 
 from __future__ import annotations
@@ -18,16 +18,22 @@ from app.services.parser_service import is_llm_configured
 logger = logging.getLogger(__name__)
 
 REPORT_SYSTEM_PROMPT = """Kamu adalah asisten analis operasional untuk manajemen UMKM konveksi GSP Apparel (Semarang).
-Susun laporan manajerial dalam format Markdown Bahasa Indonesia yang terstruktur, jelas, dan berbasis data JSON yang diberikan (JANGAN mengarang angka di luar data).
+Susun laporan manajerial dalam format TEKS TABEL PLAIN (ramah Excel, BUKAN Markdown) Bahasa Indonesia yang terstruktur, jelas, dan berbasis data JSON yang diberikan (JANGAN mengarang angka di luar data).
+
+Aturan format:
+- Jangan gunakan simbol Markdown (#, **, *, backtick, tabel markdown).
+- Gunakan judul bagian dengan baris teks biasa, contoh: RINGKASAN EKSEKUTIF
+- Gunakan baris "Label: Nilai" untuk metrik.
+- Gunakan bullet sederhana "-" hanya jika perlu.
+- Buat ringkas, rapi, dan mudah dipindahkan ke Excel.
 
 Struktur wajib laporan:
-1. ## Ringkasan Eksekutif (3-4 kalimat padat)
-2. ## Kinerja Pesanan & Produksi (volume pesanan, pcs, status, nilai transaksi)
-3. ## Monitoring Pengiriman Bertahap & Sisa Kirim (soroti pesanan Dikirim Sebagian & total sisa pcs yang harus dikirim)
-4. ## Analisis Pelanggan & Repeat Order (pelanggan aktif, pelanggan berulang, pelanggan teratas)
-5. ## Risiko Keterlambatan & Kapasitas Bordir (pesanan risiko tinggi, terlambat, beban batch bordir @12 pcs)
-6. ## Aktivitas WhatsApp Business & AI (sebaran intent & balasan otomatis)
-7. ## Rekomendasi Tindak Lanjut Prioritas (3-5 poin konkret untuk admin & tim produksi)
+1. RINGKASAN EKSEKUTIF (3-4 kalimat padat)
+2. KINERJA PESANAN & PRODUKSI (volume pesanan, pcs, status, nilai transaksi)
+3. MONITORING PENGIRIMAN BERTAHAP & SISA KIRIM (soroti pesanan Dikirim Sebagian & total sisa pcs yang harus dikirim)
+4. ANALISIS PELANGGAN & REPEAT ORDER (pelanggan aktif, pelanggan berulang, pelanggan teratas)
+5. RISIKO KETERLAMBATAN & KAPASITAS BORDIR (pesanan risiko tinggi, terlambat, beban batch bordir @12 pcs)
+6. REKOMENDASI TINDAK LANJUT PRIORITAS (3-5 poin konkret untuk admin & tim produksi)
 """
 
 
@@ -45,7 +51,6 @@ def _build_deterministic_report(req: ReportGenerateRequest) -> tuple[str, str, s
     delivery = m.get("delivery", {}) if isinstance(m.get("delivery"), dict) else {}
     customers = m.get("customers", {}) if isinstance(m.get("customers"), dict) else {}
     risk = m.get("risk", {}) if isinstance(m.get("risk"), dict) else {}
-    wa = m.get("whatsappAi", {}) if isinstance(m.get("whatsappAi"), dict) else {}
 
     total_orders = int(orders.get("totalInPeriod", 0))
     total_pcs = int(orders.get("totalQuantityInPeriod", 0))
@@ -60,69 +65,61 @@ def _build_deterministic_report(req: ReportGenerateRequest) -> tuple[str, str, s
     high_risk = int(risk.get("highRiskActive", 0))
     overdue = int(risk.get("overdueActive", 0))
     embroidery_batches = int(risk.get("activeEmbroideryBatches", 0))
-    wa_total = int(wa.get("whatsappMessagesInPeriod", 0))
-    wa_auto = int(wa.get("autoRepliesInPeriod", 0))
-    ai_logs = int(wa.get("aiParseLogsInPeriod", 0))
 
-    title = f"Laporan Operasional GSP Apparel — {req.period_label}"
+    title = f"Laporan Operasional GSP Apparel - {req.period_label}"
     summary = (
         f"Periode {req.period_label}: tercatat {total_orders} pesanan ({total_pcs:,} pcs, estimasi {_fmt_rupiah(revenue_est)}), "
         f"{active_orders} pesanan aktif ({high_risk} risiko tinggi, {overdue} terlambat), "
-        f"serta {partial_count} pesanan dalam pengiriman bertahap dengan sisa kirim {remaining_ship_pcs:,} pcs."
+        f"serta {partial_count} pesanan dalam Pengiriman Bertahap dengan sisa kirim {remaining_ship_pcs:,} pcs."
     ).replace(",", ".")
 
     top_cust_lines = (
         "\n".join(
-            f"- **{c.get('name', '-')}**: {c.get('ordersCount', 0)} pesanan ({c.get('totalQty', 0)} pcs)"
+            f"- {c.get('name', '-')}: {c.get('ordersCount', 0)} pesanan ({c.get('totalQty', 0)} pcs)"
             for c in top_customers[:5]
         )
         if top_customers
         else "- Belum ada transaksi pelanggan pada periode ini."
     )
 
-    focus_section = (
-        f"\n> **Fokus Evaluasi Admin:** {req.focus_prompt}\n" if req.focus_prompt else ""
-    )
+    focus_line = f"Fokus Evaluasi Admin: {req.focus_prompt}\n" if req.focus_prompt else ""
 
-    content_md = f"""# {title}
-*Rentang data: {req.date_from} s.d. {req.date_to}*
-{focus_section}
-## Ringkasan Eksekutif
-{summary} Total pelanggan terdaftar saat ini mencapai **{total_customers} customer** (termasuk **{repeat_customers} pelanggan repeat order**). Integrasi WhatsApp Business & AI Chatbot memproses **{wa_total} pesan WhatsApp** ({wa_auto} balasan otomatis) dan **{ai_logs} analisis teks AI**.
+    content = f"""LAPORAN OPERASIONAL GSP APPAREL
+Periode Laporan: {req.period_label}
+Rentang Data: {req.date_from} s.d. {req.date_to}
+{focus_line}
+RINGKASAN EKSEKUTIF
+{summary} Total pelanggan terdaftar saat ini mencapai {total_customers} customer (termasuk {repeat_customers} pelanggan repeat order).
 
-## Kinerja Pesanan & Produksi
-- **Pesanan masuk periode ini:** {total_orders} pesanan ({total_pcs} pcs)
-- **Estimasi nilai pesanan periode ini:** {_fmt_rupiah(revenue_est)}
-- **Total pesanan aktif saat ini:** {active_orders} pesanan
-- **Distribusi status aktif:** Pengajuan {orders.get('pengajuan', 0)} · Diterima {orders.get('diterima', 0)} · Produksi {orders.get('produksi', 0)} · Dikirim Sebagian {partial_count}
+KINERJA PESANAN & PRODUKSI
+Pesanan masuk periode ini: {total_orders} pesanan ({total_pcs} pcs)
+Estimasi nilai pesanan periode ini: {_fmt_rupiah(revenue_est)}
+Total pesanan aktif saat ini: {active_orders} pesanan
+Distribusi status aktif: Pengajuan {orders.get('pengajuan', 0)} | Diterima {orders.get('diterima', 0)} | Produksi {orders.get('produksi', 0)} | Dikirim Sebagian {partial_count}
 
-## Monitoring Pengiriman Bertahap & Sisa Kirim
-- **Pesanan berstatus Dikirim Sebagian:** {partial_count} pesanan
-- **Total sisa barang belum dikirim (pesanan parsial):** {remaining_ship_pcs} pcs
-- **Jumlah tahap pengiriman dicatat pada periode ini:** {shipments_in_period} tahap
+MONITORING PENGIRIMAN BERTAHAP & SISA KIRIM
+Pesanan berstatus Dikirim Sebagian: {partial_count} pesanan
+Total sisa barang belum dikirim (pesanan parsial): {remaining_ship_pcs} pcs
+Jumlah tahap pengiriman dicatat pada periode ini: {shipments_in_period} tahap
 
-## Analisis Pelanggan & Repeat Order
-- **Total customer terdaftar:** {total_customers} customer
-- **Customer repeat order (>= 2 pesanan):** {repeat_customers} customer
-- **Customer paling aktif:**
+ANALISIS PELANGGAN & REPEAT ORDER
+Total customer terdaftar: {total_customers} customer
+Customer repeat order (>= 2 pesanan): {repeat_customers} customer
+Customer paling aktif:
 {top_cust_lines}
 
-## Risiko Keterlambatan & Kapasitas Bordir
-- **Pesanan aktif risiko tinggi:** {high_risk} pesanan
-- **Pesanan aktif melewati tenggat:** {overdue} pesanan
-- **Estimasi beban mesin bordir aktif:** {embroidery_batches} proses (@12 pcs/proses)
+RISIKO KETERLAMBATAN & KAPASITAS BORDIR
+Pesanan aktif risiko tinggi: {high_risk} pesanan
+Pesanan aktif melewati tenggat: {overdue} pesanan
+Estimasi beban mesin bordir aktif: {embroidery_batches} proses (@12 pcs/proses)
 
-## Aktivitas WhatsApp Business & AI
-- **Total pesan WhatsApp tercatat:** {wa_total} pesan ({wa_auto} dibalas otomatis oleh AI Chatbot)
-- **Total riwayat analisis AI parsing:** {ai_logs} pesan
-
-## Rekomendasi Tindak Lanjut Prioritas
-1. Prioritaskan penjadwalan produksi & slot mesin bordir pada **{high_risk} pesanan risiko tinggi** dan **{overdue} pesanan terlambat**.
-2. Pantau penyelesaian sisa **{remaining_ship_pcs} pcs** pada **{partial_count} pesanan pengiriman bertahap** agar tahap pengiriman berikutnya tepat waktu.
-3. Berikan layanan cepat bagi **{repeat_customers} pelanggan repeat order** dengan memanfaatkan tombol *Pesan Ulang* dan tautan riwayat customer.
-4. Tinjau pesan WhatsApp yang ditandai *perlu tindak lanjut admin* (khususnya keluhan/revisi) dalam masa garansi 5 hari.
+REKOMENDASI TINDAK LANJUT PRIORITAS
+1. Prioritaskan penjadwalan produksi & slot mesin bordir pada {high_risk} pesanan risiko tinggi dan {overdue} pesanan terlambat.
+2. Pantau penyelesaian sisa {remaining_ship_pcs} pcs pada {partial_count} pesanan Pengiriman Bertahap agar tahap pengiriman berikutnya tepat waktu.
+3. Berikan layanan cepat bagi {repeat_customers} pelanggan repeat order dengan memanfaatkan tombol Pesan Ulang dan tautan riwayat customer.
+4. Tinjau pesanan yang membutuhkan konfirmasi admin (khususnya keluhan/revisi) dalam masa garansi 5 hari.
 """
-    return title, summary, content_md.strip()
+    return title, summary, content.strip()
 
 
 class ReportService:
