@@ -9,8 +9,8 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  // Uncomment saat memakai Supabase Transaction Pooler (port 6543) untuk migrasi via Direct URL (port 5432):
-  // directUrl = env("DIRECT_URL")
+  // Saat DATABASE_URL memakai Transaction Pooler (6543), migrasi/introspection memakai DIRECT_URL (5432).
+  directUrl = env("DIRECT_URL")
 }
 
 // ============================================================================
