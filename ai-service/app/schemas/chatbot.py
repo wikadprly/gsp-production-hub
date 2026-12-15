@@ -13,7 +13,7 @@ ChatbotIntent = Literal["pesanan_baru", "pertanyaan_produk", "keluhan", "lainnya
 
 
 class ChatbotKnowledgeSnippet(BaseModel):
-    """Potongan basis pengetahuan dari hasil Vector Search (pgvector / cosine)."""
+    """Potongan konteks pengetahuan pendukung (opsional)."""
 
     title: str
     category: str = "FAQ"
@@ -49,7 +49,7 @@ class ChatbotReplyRequest(BaseModel):
 
 
 class ChatbotReplyResponse(BaseModel):
-    """Respons terpadu: klasifikasi intent + balasan WA + draf pesanan (jika pesanan baru)."""
+    """Respons terpadu: klasifikasi intent + balasan chat + draf pesanan (jika pesanan baru)."""
 
     intent: ChatbotIntent
     confidence: float = Field(..., ge=0, le=1)

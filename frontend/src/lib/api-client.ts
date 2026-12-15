@@ -1,28 +1,6 @@
 import axios from "axios";
 
-const TOKEN_STORAGE_KEY = "gsp_session_token";
-
 const baseURL = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/+$/, "");
-
-export function getStoredToken(): string | null {
-  try {
-    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredToken(token: string | null): void {
-  try {
-    if (token) {
-      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // abaikan bila storage diblokir browser
-  }
-}
 
 export const apiClient = axios.create({
   baseURL,
@@ -32,14 +10,6 @@ export const apiClient = axios.create({
     "Content-Type": "application/json",
     Accept: "application/json",
   },
-});
-
-apiClient.interceptors.request.use((config) => {
-  const token = getStoredToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
 });
 
 export function extractApiError(error: unknown, fallbackMessage: string): string {

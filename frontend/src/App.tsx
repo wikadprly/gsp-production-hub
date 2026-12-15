@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { dashboardApi, ordersApi, queueApi } from "@/lib/api";
 import { extractApiError } from "@/lib/api-client";
 import type { DashboardResponse, Order, QueueResponse } from "@/lib/types";
-import { AppFrame } from "@/components/app-frame";
+import { AdminShell } from "@/components/app-frame";
 import { useApp } from "@/components/app-provider";
+import { Login } from "@/components/auth/login";
+import Portfolio from "@/features/portfolio/pages/page";
 import { Dashboard } from "@/components/pages/dashboard";
 import { OrdersPage } from "@/components/pages/orders-page";
 import { AddOrderPage } from "@/components/pages/add-order-page";
@@ -274,21 +276,74 @@ function FinanceRoute() {
   return <FinancePage orders={orders} navigate={navigate} />;
 }
 
+function PortfolioRoute() {
+  const { loggedIn } = useApp();
+  if (loggedIn) return <Navigate to="/admin" replace />;
+  return <Portfolio onAdmin={() => (window.location.href = "/admin/login")} />;
+}
+
+function AdminLoginRoute() {
+  const { loggedIn, login } = useApp();
+  const location = useLocation();
+  if (loggedIn) return <Navigate to="/admin" replace />;
+  const next = new URLSearchParams(location.search).get("next") || "/admin";
+  return (
+    <Login
+      onLogin={async (email, password) => {
+        const result = await login(email, password);
+        if (result.ok) window.location.replace(next.startsWith("/admin") ? next : "/admin");
+        return result;
+      }}
+      onBack={() => (window.location.href = "/")}
+    />
+  );
+}
+
+function RequireAdmin() {
+  const { authChecking, loggedIn } = useApp();
+  const location = useLocation();
+  if (authChecking) {
+    return (
+      <main className="login-page">
+        <section className="login-card" style={{ textAlign: "center", padding: "48px 32px" }}>
+          <span className="spinner" style={{ margin: "0 auto 14px" }} />
+          <p style={{ color: "#64748b", fontSize: "13px" }}>Memeriksa sesi admin...</p>
+        </section>
+      </main>
+    );
+  }
+  if (!loggedIn) {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/admin/login?next=${next}`} replace />;
+  }
+  return <Outlet />;
+}
+
 export default function App() {
   return (
-    <AppFrame>
-      <Routes>
-        <Route path="/" element={<DashboardRoute />} />
-        <Route path="/orders" element={<OrdersRoute />} />
-        <Route path="/orders/new" element={<AddOrderRoute />} />
-        <Route path="/orders/:id" element={<OrderDetailRoute />} />
-        <Route path="/customers" element={<CustomersRoute />} />
-        <Route path="/customers/:id" element={<CustomerDetailRoute />} />
-        <Route path="/ai" element={<AiRoute />} />
-        <Route path="/queue" element={<QueueRoute />} />
-        <Route path="/finance" element={<FinanceRoute />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AppFrame>
+    <Routes>
+      <Route path="/" element={<PortfolioRoute />} />
+      <Route path="/admin/login" element={<AdminLoginRoute />} />
+      <Route path="/admin" element={<RequireAdmin />}>
+        <Route element={<AdminShell />}>
+          <Route index element={<DashboardRoute />} />
+          <Route path="orders" element={<OrdersRoute />} />
+          <Route path="orders/new" element={<AddOrderRoute />} />
+          <Route path="orders/:id" element={<OrderDetailRoute />} />
+          <Route path="customers" element={<CustomersRoute />} />
+          <Route path="customers/:id" element={<CustomerDetailRoute />} />
+          <Route path="ai" element={<AiRoute />} />
+          <Route path="queue" element={<QueueRoute />} />
+          <Route path="finance" element={<FinanceRoute />} />
+        </Route>
+      </Route>
+      <Route path="/orders/*" element={<Navigate to="/admin/orders" replace />} />
+      <Route path="/customers/*" element={<Navigate to="/admin/customers" replace />} />
+      <Route path="/queue" element={<Navigate to="/admin/queue" replace />} />
+      <Route path="/ai" element={<Navigate to="/admin/ai" replace />} />
+      <Route path="/finance" element={<Navigate to="/admin/finance" replace />} />
+      <Route path="/login" element={<Navigate to="/admin/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

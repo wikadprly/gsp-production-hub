@@ -8,12 +8,19 @@ import {
 import { unauthorized } from "../lib/http-error";
 import { verifyPassword } from "../lib/password";
 import { prisma } from "../lib/prisma";
+import { createRateLimit } from "../middlewares/rate-limit.middleware";
 import { validateBody } from "../middlewares/validate.middleware";
 import { loginSchema } from "../validators/schemas";
 
 const router = Router();
 
-router.post("/login", validateBody(loginSchema), async (req, res, next) => {
+const loginRateLimit = createRateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "Terlalu banyak percobaan masuk. Coba lagi beberapa menit lagi.",
+});
+
+router.post("/login", loginRateLimit, validateBody(loginSchema), async (req, res, next) => {
   try {
     const email = String(req.body.email).toLowerCase();
     const password = String(req.body.password);

@@ -29,7 +29,6 @@ async def health_check() -> dict:
         "features": {
             "parse_order": True,
             "risk_score": True,
-            "whatsapp_chatbot": True,
             "ai_reports": True,
         },
     }

@@ -4,16 +4,14 @@ Aplikasi GSP Apparel Production Hub dirancang **decoupled** menggunakan **Fronte
 
 | Komponen | Layanan Free Tier | Folder Sumber |
 |---|---|---|
-| **Database (PostgreSQL + pgvector)** | **[Supabase](https://supabase.com)** *(disarankan)* atau [Neon](https://neon.tech) | `backend/prisma/schema.prisma` & `backend/prisma/pgvector-setup.sql` |
-| **Layanan AI, Chatbot & Risiko (FastAPI)** | [Render Web Service](https://render.com) | `ai-service/` (lihat `render.yaml`) |
+| **Database (PostgreSQL)** | **[Supabase](https://supabase.com)** *(disarankan)* atau [Neon](https://neon.tech) | `backend/prisma/schema.prisma` |
+| **Layanan AI & Risiko (FastAPI)** | [Render Web Service](https://render.com) | `ai-service/` (lihat `render.yaml`) |
 | **Backend API (Express.js)** | [Render Web Service](https://render.com) | `backend/` (lihat `render.yaml`) |
 | **Frontend Web (Vite React)** | [Netlify](https://netlify.com) atau [Cloudflare Pages](https://pages.cloudflare.com) | `frontend/` (lihat `frontend/netlify.toml`) |
 
 ---
 
 ## Langkah 1 — Siapkan Database PostgreSQL di Supabase (Disarankan)
-
-> Lihat kajian lengkap PostgreSQL + Supabase + `pgvector` pada [`docs/database-supabase-pgvector.md`](database-supabase-pgvector.md).
 
 1. Buat project baru di **Supabase** (region Singapore `ap-southeast-1` disarankan).
 2. Di **Project Settings -> Database -> Connection String**, salin:
@@ -25,9 +23,6 @@ Aplikasi GSP Apparel Production Hub dirancang **decoupled** menggunakan **Fronte
    pnpm db:migrate:deploy
    pnpm db:seed
    ```
-4. **(Opsional tapi disarankan) Aktifkan `pgvector` untuk Vector Search AI:**
-   Buka **Supabase SQL Editor** dan jalankan isi file `backend/prisma/pgvector-setup.sql` agar pencarian kemiripan basis pengetahuan chatbot memakai indeks HNSW native `pgvector`.
-
 ---
 
 ## Langkah 2 — Deploy Layanan AI (`ai-service`) & Express Backend (`backend`) ke Render
@@ -61,8 +56,7 @@ Repo sudah dilengkapi Blueprint [`render.yaml`](../render.yaml) yang mendefinisi
      - `AI_SERVICE_TIMEOUT_MS=35000`
      - `RISK_SERVICE_TIMEOUT_MS=10000`
      - `RISK_STRICT_MODE=false`
-     - *(Opsional WhatsApp Business Cloud API)* `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_AUTO_REPLY=true`
-   - Verifikasi setelah live: buka `https://<backend-render>.onrender.com/api/v1/health` dan pastikan `database: "connected"`, `vectorSearch.engine`, `whatsappBusiness`, `genAiService.status: "connected"`, dan `riskModel: "ai_service_model"`.
+   - Verifikasi setelah live: buka `https://<backend-render>.onrender.com/api/v1/health` dan pastikan `database: "connected"`, `genAiService.status: "connected"`, dan `riskModel: "ai_service_model"`.
 
 ---
 

@@ -1,4 +1,4 @@
-# Kontrak API & Format Data — GSP Apparel Production Hub
+﻿# Kontrak API & Format Data â€” GSP Apparel Production Hub
 
 Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 1. **Tim Full-Stack Web** (Frontend Vite + Axios <-> Backend Express `/api/v1`)
@@ -39,20 +39,20 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 | Method | Endpoint | Request Body (Joi) | Response `200` |
 |---|---|---|---|
 | `POST` | `/api/v1/auth/login` | `{ "email": "admin@gspapparel.id", "password": "..." }` | `{ "success": true, "user": { id, name, email, role }, "token": "..." }` |
-| `POST` | `/api/v1/auth/logout` | — | `{ "success": true, "ok": true }` |
-| `GET` | `/api/v1/auth/me` | — | `{ "success": true, "user": { ... } \| null }` |
+| `POST` | `/api/v1/auth/logout` | â€” | `{ "success": true, "ok": true }` |
+| `GET` | `/api/v1/auth/me` | â€” | `{ "success": true, "user": { ... } \| null }` |
 
 ### 2.3 Master Produk, Customer, Dashboard, & Antrean Prioritas
 | Method | Endpoint | Query / Body (Joi) | Response `200`/`201` |
 |---|---|---|---|
-| `GET` | `/api/v1/products` | — | `{ "success": true, "items": ProductItem[] }` |
+| `GET` | `/api/v1/products` | â€” | `{ "success": true, "items": ProductItem[] }` |
 | `GET` | `/api/v1/customers` | `q`, `sort` (`recent`\|`orders`\|`name`), `repeatOnly`, `page`, `pageSize` | `{ items: CustomerItem[], total, repeatTotal, page, pageSize, totalPages }` |
 | `POST` | `/api/v1/customers` | `{ name, organization?, phone?, email?, address?, notes? }` | `201 { success, customer }` |
 | `GET` | `/api/v1/customers/:id` | Path `id` = cuid atau `CUST-xxxx` | `200 { success, customer, orders: Order[] }` |
 | `PATCH` | `/api/v1/customers/:id` | `{ name?, organization?, phone?, email?, address?, notes? }` | `200 { success, customer }` (sinkron ke pesanan terkait) |
-| `DELETE` | `/api/v1/customers/:id` | — | `200 { success, ok: true, id }` (ditolak jika masih punya pesanan) |
-| `GET` | `/api/v1/dashboard` | — | `{ stats (+ dikirimSebagian, remainingShipmentPcs, totalCustomers, repeatCustomers), priorityOrders, intentSummary, dsInsights }` |
-| `GET` | `/api/v1/queue` | `limit` (5–100, default 40) | `{ items (termasuk Dikirim Sebagian), summary, recommendations }` |
+| `DELETE` | `/api/v1/customers/:id` | â€” | `200 { success, ok: true, id }` (ditolak jika masih punya pesanan) |
+| `GET` | `/api/v1/dashboard` | â€” | `{ stats (+ dikirimSebagian, remainingShipmentPcs, totalCustomers, repeatCustomers), priorityOrders, intentSummary, dsInsights }` |
+| `GET` | `/api/v1/queue` | `limit` (5â€“100, default 40) | `{ items (termasuk Dikirim Sebagian), summary, recommendations }` |
 
 ### 2.4 Manajemen Pesanan (CRUD Penuh + Status + Pengiriman Bertahap + Rincian + Evaluasi Risiko)
 | Method | Endpoint | Payload / Query | Response |
@@ -62,12 +62,12 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 | `POST` | `/api/v1/orders` | `{ customerId?, customer, customerContact?, product, quantity, received, deadline, unitPrice?, paymentStatus?, allowPartialDelivery?, design?, notes?, aiParseLogId?, details? }` | `201 { success, order, riskService }` (otomatis tertaut ke Customer) |
 | `GET` | `/api/v1/orders/:id` | Path `id` = `orderCode` (mis. `GSP-0001`) atau cuid | `200 { success, order }` (termasuk `details`, `shipments`, `history`, `riskHistory`) |
 | `PATCH` | `/api/v1/orders/:id` | `{ customerId?, customer?, customerContact?, taskName?, product?, quantity?, received?, deadline?, estimatedDurationDays?, paymentStatus?, remaining?, unitPrice?, allowPartialDelivery?, design?, notes? }` | `200 { success, order }` (edit penuh + re-evaluasi risiko otomatis) |
-| `DELETE` | `/api/v1/orders/:id` | — | `200 { success, ok: true, id }` |
+| `DELETE` | `/api/v1/orders/:id` | â€” | `200 { success, ok: true, id }` |
 | `PATCH` | `/api/v1/orders/:id/status` | `{ status: "Pengajuan"\|"Diterima"\|"Produksi"\|"Selesai"\|"Dikirim Sebagian"\|"Dikirim", note? }` | `200 { success, order, riskService }` |
 | `POST` | `/api/v1/orders/:id/shipments` | `{ quantity, shippedAt?, recipientName?, courier?, trackingNumber?, notes? }` | `201 { success, order }` (mencatat tahap pengiriman bertahap & menghitung sisa kirim) |
-| `DELETE` | `/api/v1/orders/:id/shipments/:shipmentId` | — | `200 { success, order }` (membatalkan tahap pengiriman & menghitung ulang status) |
+| `DELETE` | `/api/v1/orders/:id/shipments/:shipmentId` | â€” | `200 { success, order }` (membatalkan tahap pengiriman & menghitung ulang status) |
 | `PUT` | `/api/v1/orders/:id/items` | `{ details: DetailRow[] }` (tiap baris membawa `completed`; sisa qty dihitung ulang dari item selesai) | `200 { success, order }` |
-| `POST` | `/api/v1/orders/:id/risk/reassess` | — | `200 { success, order, riskService }` |
+| `POST` | `/api/v1/orders/:id/risk/reassess` | â€” | `200 { success, order, riskService }` |
 
 **Bentuk `DetailRow` & Progres:**
 ```json
@@ -85,7 +85,7 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 }
 ```
 - `completed` / `completedAt` menandai item (per orang) sudah selesai; dipakai untuk menghitung `order.completedCount` dan `order.remaining`.
-- **Validasi ketat kuantitas & harga:** `unitPrice > 0`, `quantity > 0`, `deadline >= received`; bila rincian diisi (≥ 1 baris), jumlah baris wajib sama persis dengan `quantity` serta tiap baris wajib punya `name` dan `size`.
+- **Validasi ketat kuantitas & harga:** `unitPrice > 0`, `quantity > 0`, `deadline >= received`; bila rincian diisi (â‰¥ 1 baris), jumlah baris wajib sama persis dengan `quantity` serta tiap baris wajib punya `name` dan `size`.
 - **Strict State Machine:**
   - `Pengajuan -> Diterima`: pembayaran minimal `DP` atau `Lunas` dan data utama lengkap.
   - `Diterima -> Produksi`: rincian lengkap 100% (`detailsCount === quantity`) & tautan desain URL `http(s)://` valid.
@@ -103,25 +103,14 @@ Dokumen ini menjadi kesepakatan kontrak antarmuka (API Contract) antara:
 | `PATCH` | `/api/v1/ai/logs/:id/status` | `{ status: "DRAFT"\|"REVIEWED"\|"REJECTED" }` | `200 { success: true, log: AiLogItem }` (ditolak bila log sudah `SAVED`) |
 | `DELETE` | `/api/v1/ai/logs/:id` | Path `id` | `200 { success: true, ok: true, id }` (pesanan terkait tidak ikut terhapus) |
 | `POST` | `/api/v1/ai/reports/generate` | `{ periodPreset: "7d"\|"30d"\|"month"\|"custom", dateFrom?, dateTo?, focusPrompt? }` | `201 { success: true, report: AiReportItem }` |
-| `GET` | `/api/v1/ai/reports` | — | `200 { success: true, items: AiReportItem[], total }` |
+| `GET` | `/api/v1/ai/reports` | â€” | `200 { success: true, items: AiReportItem[], total }` |
 | `DELETE` | `/api/v1/ai/reports/:id` | Path `id` | `200 { success: true, ok: true, id }` |
-| `GET` | `/api/v1/ai/knowledge` | `q?`, `category?`, `limit?` | `200 { success: true, query, vectorStatus, items: KnowledgeDocumentItem[] }` |
-| `POST` | `/api/v1/ai/knowledge` | `{ title, category, content }` | `201 { success: true, document }` (otomatis diindeks vector) |
-| `DELETE` | `/api/v1/ai/knowledge/:id` | Path `id` | `200 { success: true, ok: true, id }` |
 
-### 2.6 Integrasi WhatsApp Business Cloud API (Meta) & AI Chatbot
-| Method | Endpoint | Payload / Query | Response |
-|---|---|---|---|
-| `GET` | `/api/v1/whatsapp/webhook` | `hub.mode`, `hub.verify_token`, `hub.challenge` | `200 <challenge>` (verifikasi webhook Meta WhatsApp Cloud API) |
-| `POST` | `/api/v1/whatsapp/webhook` | Payload webhook Meta + `X-Hub-Signature-256` | `200 { success: true, processedCount }` (balas otomatis AI langsung ke WhatsApp Business customer) |
-| `GET` | `/api/v1/whatsapp/status` | — | `200 { connected, cloudApiConfigured, autoReplyEnabled, webhookPath, config, stats }` |
-| `PUT` | `/api/v1/whatsapp/config` | `{ phoneNumberId?, businessAccountId?, accessToken?, verifyToken?, appSecret?, autoReplyEnabled? }` | `200 { success: true, cloudApiConfigured, autoReplyEnabled, config }` |
-| `POST` | `/api/v1/whatsapp/test-connection` | — | `200 { verifiedName, displayPhoneNumber, qualityRating, lastVerifiedAt }` (uji langsung ke Meta Graph API) |
-| `POST` | `/api/v1/whatsapp/test-send` | `{ phoneNumber, text? }` | `201 { success: true, message }` (kirim pesan uji nyata ke WhatsApp via Meta Cloud API) |
-| `GET` | `/api/v1/whatsapp/messages` | `phoneNumber?`, `customerId?`, `filter` (`all`\|`handoff`\|`order`\|`complaint`), `limit?` | `200 { success: true, items: WhatsappMessageItem[], total }` |
-| `POST` | `/api/v1/whatsapp/reply` | `{ phoneNumber, customerId?, orderId?, text }` | `201 { success: true, message }` (kirim balasan admin nyata ke WhatsApp customer) |
+### 2.6 Integrasi WhatsApp / Knowledge Base
 
----
+_Tidak ada pada scope aktif branch ini._
+
+
 
 ## 3. Kontrak Backend Express <-> Tim Gen AI (`ai-service` FastAPI)
 
@@ -186,7 +175,7 @@ Dipanggil oleh `GET /api/v1/health` backend (field `dependencies.genAiService`).
   - `"lainnya"` -> `LAINNYA` (`"Lainnya"`)
 - `nama_pelanggan` -> `extracted.customer`, `deadline` -> `extracted.deadline`, `confidence` -> `intentConfidence`, `model` -> `modelName`.
 - `daftar_barang[0].produk` -> `extracted.product`, `daftar_barang[0].jumlah` -> `extracted.quantity`, `daftar_barang[0].catatan` -> `extracted.notes`. Barang tambahan (`daftar_barang[1..]`) ditulis ke `extracted.notes` agar tidak hilang.
-- `daftar_barang[0].harga_satuan` -> `extracted.unitPrice` (string Rupiah, kosong jika tidak disebut → admin memakai harga master produk). Harga barang tambahan ikut ditulis di `extracted.notes`.
+- `daftar_barang[0].harga_satuan` -> `extracted.unitPrice` (string Rupiah, kosong jika tidak disebut â†’ admin memakai harga master produk). Harga barang tambahan ikut ditulis di `extracted.notes`.
 - `status_pembayaran` -> `extracted.paymentStatus` (`"DP"` / `"Lunas"` / `""`; Frontend memakai `"Belum Bayar"` jika kosong).
 - `uncertainFields` dihitung backend untuk intent `PEMESANAN`: kolom Nama pemesan / Jenis produk / Jumlah (pcs) / Tenggat yang kosong, ditambah `"Status pembayaran (cek bukti transfer)"` setiap kali status pembayaran terisi dari chat (pengakuan pelanggan wajib diverifikasi admin).
 
@@ -237,13 +226,14 @@ Implementasi client: `backend/src/lib/risk-service.ts` (`evaluateOrderRisk`).
 ```
 
 **Pemetaan di Backend Express:**
-- `score` = `round(risk_score × 100)` (integer `0`–`100`).
-- `category`: `level` `"Rendah"`/`"Sedang"`/`"Tinggi"` -> `RENDAH`/`SEDANG`/`TINGGI` (ambang model: < 0.40 / 0.40–0.69 / ≥ 0.70).
+- `score` = `round(risk_score Ã— 100)` (integer `0`â€“`100`).
+- `category`: `level` `"Rendah"`/`"Sedang"`/`"Tinggi"` -> `RENDAH`/`SEDANG`/`TINGGI` (ambang model: < 0.40 / 0.40â€“0.69 / â‰¥ 0.70).
 - `reason` = `alasan`; `modelVersion` = `"ai-risk-model-v<model_version>"`, `serviceMode: "live"`.
 - Jika ai-service melaporkan `model_version: "rule-based-fallback"` (artefak gagal dimuat): `serviceMode: "fallback"` dengan pemberitahuan.
 
 **Penanganan Kegagalan:**
 - `AI_SERVICE_URL` kosong, ai-service tidak aktif/timeout, atau input ditolak (mis. HTTP 422 produk di luar 8 kategori) ->
-  skor dihitung rumus baseline lokal `ds-baseline-v1` (`50 + 50 × (sisa_kerja − sisa_hari) / sisa_kerja`, kategori 0–33 / 34–66 / 67–100) dengan `serviceNotice` yang menjelaskan penyebabnya.
+  skor dihitung rumus baseline lokal `ds-baseline-v1` (`50 + 50 Ã— (sisa_kerja âˆ’ sisa_hari) / sisa_kerja`, kategori 0â€“33 / 34â€“66 / 67â€“100) dengan `serviceNotice` yang menjelaskan penyebabnya.
 - Setiap hasil penilaian disimpan ke tabel `risk_assessments` (beserta snapshot fitur & `modelVersion`) dan ditampilkan pada Dashboard, Antrean Prioritas, serta Detail Pesanan.
 - Badge Dashboard (`dsInsights.serviceMode`) bernilai `"live"` jika penilaian risiko terakhir berasal dari `ai-risk-model-*`.
+

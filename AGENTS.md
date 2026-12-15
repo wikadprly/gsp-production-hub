@@ -1,55 +1,64 @@
-# gsp-production-hub
+# AGENTS.md
 
-Web admin **decoupled** untuk Sistem Manajemen Pesanan dan Produksi **GSP Apparel** (Semarang).
+Panduan kerja untuk coding agent yang mengubah proyek ini.
 
-## Arsitektur & Stack
+## Project Overview
 
-> **Konfirmasi Stack:** Frontend menggunakan **Vite** (`frontend/`) dan Backend menggunakan **Express.js** (`backend/`) â€” **bukan Next.js**.
+GSP Apparel Production Hub (`gsp-production-hub`) adalah web app decoupled untuk operasional GSP Apparel:
+- `frontend/`: Vite + React 19 + TypeScript (landing publik + admin panel)
+- `backend/`: Express + TypeScript + Prisma + PostgreSQL (REST API `/api/v1/*`)
+- `ai-service/`: FastAPI (Gemini parsing/laporan + scikit-learn risk scoring)
 
-- **Frontend (`frontend/`):** **Vite** + React 19 + TypeScript + React Router v7 + Tailwind CSS v4 + **Axios**
-- **Backend (`backend/`):** **Express.js** + TypeScript + **Joi** (schema validation) + **Axios** (integrasi Gen AI, WhatsApp Business Cloud API, & Data Science) + Prisma ORM
-- **Database:** **PostgreSQL** (lokal & direkomendasikan **Supabase PostgreSQL** dengan dukungan ekstensi **pgvector** untuk pencarian semantik; tetap kompatibel dengan Neon)
-- **Konvensi API:** RESTful berversi `/api/v1/*` (+ OpenAPI JSON di `/api/v1/docs`)
-- **Deployment Free Tier:** Netlify / Cloudflare Pages (`frontend/`) + Render (`backend/` & `ai-service/`) + **Supabase** (PostgreSQL + pgvector)
+Scope aktif: manajemen pesanan/pelanggan/produksi, AI parsing, risk scoring, antrean, laporan. Tidak ada integrasi WhatsApp/vector search di scope ini.
+
+## Structure
+
+- `frontend/src/App.tsx` — routing (`/` publik, `/admin/login`, guarded `/admin/*`, redirect legacy)
+- `frontend/src/components/` — UI, admin shell, pages
+- `frontend/src/lib/` — API client (Axios, cookie session), types, mappers
+- `backend/src/routes/` — endpoint `/api/v1/*`
+- `backend/src/services/` — business logic (order state machine, risk/AI/report orchestration)
+- `backend/src/validators/schemas.ts` — Joi schemas
+- `backend/prisma/` — schema, migrations, seed
+- `ai-service/app/` — FastAPI routers/services/schemas
 
 ## Commands
 
 ```bash
-pnpm install
-pnpm dev            # Jalankan Express API (4000) + Vite Frontend (5173) bersamaan
-pnpm dev:backend    # Jalankan backend Express saja
-pnpm dev:frontend   # Jalankan frontend Vite saja
-pnpm build          # Build produksi backend & frontend
-pnpm typecheck      # tsc --noEmit untuk backend & frontend
-pnpm db:validate    # prisma validate
-pnpm db:generate    # prisma generate
-pnpm db:migrate     # prisma migrate dev
-pnpm db:seed        # prisma db seed
+# backend
+cd backend && pnpm dev
+cd backend && pnpm build
+cd backend && pnpm db:generate && pnpm db:migrate && pnpm db:seed
+
+# frontend
+cd frontend && pnpm dev
+cd frontend && pnpm build
+
+# ai-service
+cd ai-service && uvicorn app.main:app --reload --port 8000
+cd ai-service && python -m compileall -q app
 ```
 
-## Struktur
+## Conventions
 
-```
-backend/
-  prisma/             # schema.prisma, migrations, seed.ts
-  src/
-    config/           # env.ts
-    lib/              # prisma, auth, password, order-mapper, ai-service, risk-service, http-error, openapi
-    middlewares/      # auth.middleware, validate.middleware (Joi), error.middleware
-    validators/       # schemas.ts (Joi)
-    routes/           # health, auth, products, dashboard, queue, orders, ai (/api/v1/*)
-frontend/
-  src/
-    lib/              # api-client.ts (Axios), api.ts, types, constants, format, finance, order-form
-    components/       # app-provider, app-frame, auth, layout, orders, forms, detail, overlays, pages, ui
-docs/
-  mockup-and-design.md
-  api-contract.md
-  deployment.md
-```
+- Bahasa UI/error ke user: Indonesia. Kode/identifier: English.
+- Jangan tambah dependency tanpa alasan jelas; cek pemakaian existing dulu.
+- Jangan commit secret/.env. `AUTH_SECRET` wajib kuat di production (divalidasi backend).
+- Pertahankan pemisahan route publik (`/`) vs admin (`/admin/*` + guard login).
+- Auth FE berbasis cookie httpOnly (`withCredentials`), bukan token localStorage/sessionStorage.
+- Backend adalah pintu tunggal ke DB dan ke ai-service; frontend tidak memanggil ai-service langsung.
+- Jangan ubah file docs untracked milik user kecuali diminta.
 
-## Catatan Penting
+## Safety
 
-- Semua pemanggilan jaringan dari Frontend WAJIB melalui `frontend/src/lib/api-client.ts` (Axios) ke Express Backend `/api/v1/*`.
-- `ai-service/` (FastAPI) melayani AI Order Parsing (`/parse-order`) dan model risiko (`/risk-score`) lewat satu `AI_SERVICE_URL`; WAJIB diakses melalui Backend (`backend/src/lib/ai-service.ts`, `backend/src/lib/risk-service.ts`), bukan langsung dari Frontend.
-- Jangan memakai data pelanggan asli; gunakan data sintetis.
+- Jangan commit/push kecuali diminta eksplisit.
+- Hindari perintah destruktif git (`reset --hard`, checkout paksa) tanpa permintaan.
+- Untuk SQL destruktif/migrasi berisiko, konfirmasi dulu.
+
+## Verification
+
+Sebelum selesai, jalankan yang relevan:
+- `cd frontend && npx tsc --noEmit`
+- `cd backend && npx tsc --noEmit`
+- `cd ai-service && python -m compileall -q app`
+- bila ada env test: `cd ai-service && python -m pytest -q`

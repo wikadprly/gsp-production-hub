@@ -91,7 +91,7 @@ export function Dashboard({
         <textarea
           value={quickText}
           onChange={(event) => setQuickText(event.target.value)}
-          placeholder="Tempel chat pesanan WhatsApp / CSV di sini..."
+          placeholder="Tempel teks pesanan (chat/CSV) di sini..."
         />
         <div className="dashboard-ai-actions">
           <label>
