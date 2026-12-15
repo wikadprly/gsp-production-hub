@@ -7,6 +7,96 @@ import { Icon } from "@/components/ui/icon";
 import { Field } from "@/components/ui/field";
 import { ErrorBanner } from "@/components/ui/error-banner";
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function downloadReportAsExcel(report: AiReportItem) {
+  const lines = report.contentMd.split(/\r?\n/);
+  const rows: Array<{ type: "meta" | "section" | "kv" | "text" | "blank"; a: string; b?: string }> = [
+    { type: "meta", a: "Judul Laporan", b: report.title },
+    { type: "meta", a: "Periode", b: report.periodLabel },
+    { type: "meta", a: "Tanggal Awal", b: report.dateFrom },
+    { type: "meta", a: "Tanggal Akhir", b: report.dateTo },
+    { type: "meta", a: "Dibuat Pada", b: formatDateTime(report.createdAt) },
+    { type: "blank", a: "" },
+  ];
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      rows.push({ type: "blank", a: "" });
+      continue;
+    }
+    // Skip duplicate top metadata lines already included
+    if (/^(LAPORAN OPERASIONAL GSP APPAREL|Periode Laporan:|Rentang Data:|Fokus Evaluasi Admin:)/i.test(line)) {
+      if (/^Fokus Evaluasi Admin:/i.test(line)) {
+        rows.push({ type: "meta", a: "Fokus Evaluasi", b: line.replace(/^Fokus Evaluasi Admin:\s*/i, "") });
+      }
+      continue;
+    }
+    // Section heading (ALL CAPS / known headings)
+    if (/^[A-Z0-9& ()\/.-]+$/.test(line) && line.length <= 80 && /[A-Z]/.test(line)) {
+      rows.push({ type: "section", a: line });
+      continue;
+    }
+    // Key: Value
+    const kv = line.match(/^([^:]{2,60}):\s+(.+)$/);
+    if (kv) {
+      rows.push({ type: "kv", a: kv[1].trim(), b: kv[2].trim() });
+      continue;
+    }
+    // Bullet / plain text
+    const text = line.replace(/^[-*]\s+/, "");
+    rows.push({ type: "text", a: text });
+  }
+
+  const tableRows = rows
+    .map((row) => {
+      if (row.type === "blank") {
+        return '<tr><td style="padding:4px;border:none;"></td><td style="padding:4px;border:none;"></td></tr>';
+      }
+      if (row.type === "section") {
+        return `<tr>
+          <td colspan="2" style="border:1px solid #cbd5e1;padding:8px 10px;background:#e8f1fb;font-weight:700;font-size:11pt;font-family:Calibri,Arial,sans-serif;">${escapeHtml(row.a)}</td>
+        </tr>`;
+      }
+      if (row.type === "meta" || row.type === "kv") {
+        return `<tr>
+          <td style="border:1px solid #d0d7de;padding:6px 10px;vertical-align:top;font-weight:600;width:38%;font-family:Calibri,Arial,sans-serif;font-size:11pt;background:#f8fafc;">${escapeHtml(row.a)}</td>
+          <td style="border:1px solid #d0d7de;padding:6px 10px;vertical-align:top;white-space:pre-wrap;font-family:Calibri,Arial,sans-serif;font-size:11pt;">${escapeHtml(row.b ?? "")}</td>
+        </tr>`;
+      }
+      return `<tr>
+        <td colspan="2" style="border:1px solid #d0d7de;padding:6px 10px;vertical-align:top;white-space:pre-wrap;font-family:Calibri,Arial,sans-serif;font-size:11pt;">${escapeHtml(row.a)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"></head>
+<body>
+  <table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;font-size:11pt;">
+    <colgroup><col style="width:38%"><col style="width:62%"></colgroup>
+    ${tableRows}
+  </table>
+</body></html>`;
+
+  const blob = new Blob(["\uFEFF", html], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `laporan-gsp-${report.dateFrom}-sd-${report.dateTo}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export function AiReportsPanel({
   notify,
 }: {
@@ -61,18 +151,6 @@ export function AiReportsPanel({
     }
   };
 
-  const handleDownloadMd = (report: AiReportItem) => {
-    const blob = new Blob([report.contentMd], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `laporan-gsp-${report.dateFrom}-sd-${report.dateTo}.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   const handleCopy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -103,7 +181,7 @@ export function AiReportsPanel({
         </div>
 
         <form onSubmit={handleGenerate} style={{ marginTop: 12 }}>
-          <div className="form-grid">
+          <div className="ai-report-form-grid">
             <Field label="Periode Laporan">
               <select
                 value={periodPreset}
@@ -119,16 +197,7 @@ export function AiReportsPanel({
               </select>
             </Field>
 
-            <Field label="Fokus Analisis (opsional)">
-              <input
-                placeholder="Mis. Evaluasi pesanan pengiriman bertahap & antrean bordir"
-                value={focusPrompt}
-                disabled={generating}
-                onChange={(e) => setFocusPrompt(e.target.value)}
-              />
-            </Field>
-
-            {periodPreset === "custom" && (
+            {periodPreset === "custom" ? (
               <>
                 <Field label="Tanggal Awal">
                   <input
@@ -147,10 +216,23 @@ export function AiReportsPanel({
                   />
                 </Field>
               </>
+            ) : (
+              <div className="ai-report-form-spacer" aria-hidden="true" />
             )}
+
+            <div className="ai-report-form-full">
+              <Field label="Fokus Analisis (opsional)">
+                <input
+                  placeholder="Mis. Evaluasi pesanan pengiriman bertahap & antrean bordir"
+                  value={focusPrompt}
+                  disabled={generating}
+                  onChange={(e) => setFocusPrompt(e.target.value)}
+                />
+              </Field>
+            </div>
           </div>
 
-          <div className="form-actions" style={{ marginTop: 14 }}>
+          <div className="form-actions ai-report-form-actions">
             <button type="submit" className="primary-btn" disabled={generating}>
               <Icon name="file" size={16} />
               {generating ? "Menyusun Laporan AI..." : "Buat Laporan Otomatis AI"}
@@ -170,7 +252,7 @@ export function AiReportsPanel({
           </div>
 
           {loading && !reports.length ? (
-            <p style={{ color: "#64748b", padding: "12px 0" }}>Memuat riwayat laporan...</p>
+            <p className="ai-report-empty-note">Memuat riwayat laporan...</p>
           ) : reports.length ? (
             <ul className="report-history-list">
               {reports.map((r) => (
@@ -199,7 +281,7 @@ export function AiReportsPanel({
               ))}
             </ul>
           ) : (
-            <p style={{ color: "#64748b", padding: "12px 0" }}>
+            <p className="ai-report-empty-note">
               Belum ada laporan AI tersimpan. Klik <b>Buat Laporan Otomatis AI</b> di atas.
             </p>
           )}
@@ -208,15 +290,14 @@ export function AiReportsPanel({
         <section className="card detail-card">
           {activeReport ? (
             <>
-              <div className="card-heading">
+              <div className="card-heading ai-report-detail-head">
                 <div>
                   <h2>{activeReport.title}</h2>
                   <p>
-                    {activeReport.dateFrom} s.d. {activeReport.dateTo} · Model:{" "}
-                    <b>{activeReport.modelName || "AI"}</b>
+                    {activeReport.dateFrom} s.d. {activeReport.dateTo}
                   </p>
                 </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <div className="ai-report-actions">
                   <button
                     type="button"
                     className="secondary-btn"
@@ -227,17 +308,17 @@ export function AiReportsPanel({
                   <button
                     type="button"
                     className="primary-btn"
-                    onClick={() => handleDownloadMd(activeReport)}
+                    onClick={() => downloadReportAsExcel(activeReport)}
                   >
                     <Icon name="external" size={16} />
-                    Unduh .md
+                    Unduh Excel
                   </button>
                 </div>
               </div>
-              <pre className="ai-report-preview">{activeReport.contentMd}</pre>
+              <div className="ai-report-preview">{activeReport.contentMd}</div>
             </>
           ) : (
-            <div style={{ padding: "32px 12px", textAlign: "center", color: "#64748b" }}>
+            <div className="ai-report-empty-state">
               Pilih atau buat laporan AI.
             </div>
           )}

@@ -1,7 +1,6 @@
 import { Router } from "express";
 import {
   AiParseStatus,
-  KnowledgeCategory,
   MessageIntent,
   OrderChannel,
   OrderStatus,
@@ -14,11 +13,6 @@ import { parseNameListText } from "../lib/name-list-parser";
 import { INTENT_TO_LABEL } from "../lib/order-mapper";
 import { prisma } from "../lib/prisma";
 import type { AiLogItem, AiParseResponse, AiReportItem } from "../lib/types";
-import {
-  getVectorSearchStatus,
-  searchKnowledgeByVector,
-  upsertKnowledgeDocument,
-} from "../lib/vector-search";
 import { requireAdmin } from "../middlewares/auth.middleware";
 import { validateBody, validateQuery } from "../middlewares/validate.middleware";
 import {
@@ -26,8 +20,6 @@ import {
   aiParseNamesSchema,
   aiParseSchema,
   aiReportGenerateSchema,
-  knowledgeCreateSchema,
-  knowledgeQuerySchema,
   updateAiLogStatusSchema,
 } from "../validators/schemas";
 
@@ -420,8 +412,6 @@ router.post(
         highRiskActive,
         overdueActive,
         embroideryAgg,
-        waTotal,
-        waAuto,
         aiLogsCount,
       ] = await Promise.all([
         prisma.order.findMany({
@@ -462,12 +452,6 @@ router.post(
             product: { requiresEmbroidery: true },
           },
           _sum: { remainingQty: true },
-        }),
-        prisma.whatsappMessage.count({
-          where: { createdAt: { gte: fromDate, lte: toDateEnd } },
-        }),
-        prisma.whatsappMessage.count({
-          where: { createdAt: { gte: fromDate, lte: toDateEnd }, isAutoReply: true },
         }),
         prisma.aiParseLog.count({
           where: { createdAt: { gte: fromDate, lte: toDateEnd } },
@@ -533,9 +517,7 @@ router.post(
           overdueActive,
           activeEmbroideryBatches: Math.ceil((embroideryAgg._sum.remainingQty ?? 0) / 12),
         },
-        whatsappAi: {
-          whatsappMessagesInPeriod: waTotal,
-          autoRepliesInPeriod: waAuto,
+        ai: {
           aiParseLogsInPeriod: aiLogsCount,
         },
       };
@@ -602,104 +584,6 @@ router.delete("/reports/:id", requireAdmin, async (req, res, next) => {
       return;
     }
     await prisma.aiReport.delete({ where: { id } });
-    res.json({ success: true, ok: true, id });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// ============================================================================
-// Knowledge Base & Vector Search (pgvector / cosine fallback)
-// ============================================================================
-
-router.get(
-  "/knowledge",
-  requireAdmin,
-  validateQuery(knowledgeQuerySchema),
-  async (req, res, next) => {
-    try {
-      const q = String(req.query.q ?? "").trim();
-      const categoryParam = String(req.query.category ?? "").trim();
-      const limit = Number(req.query.limit ?? 12);
-      const category = categoryParam ? (categoryParam as KnowledgeCategory) : undefined;
-
-      const vectorStatus = await getVectorSearchStatus();
-
-      if (q) {
-        const search = await searchKnowledgeByVector(q, { limit, category, minScore: 0.01 });
-        res.json({
-          success: true,
-          query: q,
-          vectorStatus,
-          items: search.results,
-        });
-        return;
-      }
-
-      const docs = await prisma.knowledgeDocument.findMany({
-        where: category ? { category } : undefined,
-        orderBy: { updatedAt: "desc" },
-        take: limit,
-      });
-
-      res.json({
-        success: true,
-        query: "",
-        vectorStatus,
-        items: docs.map((d) => ({
-          id: d.id,
-          title: d.title,
-          category: d.category,
-          content: d.content,
-          updatedAt: d.updatedAt.toISOString(),
-        })),
-      });
-    } catch (err) {
-      next(err);
-    }
-  },
-);
-
-router.post(
-  "/knowledge",
-  requireAdmin,
-  validateBody(knowledgeCreateSchema),
-  async (req, res, next) => {
-    try {
-      const body = req.body as {
-        title: string;
-        category: KnowledgeCategory;
-        content: string;
-      };
-      const saved = await upsertKnowledgeDocument(body);
-      res.status(201).json({
-        success: true,
-        document: {
-          id: saved.id,
-          title: saved.title,
-          category: saved.category,
-          content: saved.content,
-          updatedAt: saved.updatedAt.toISOString(),
-        },
-      });
-    } catch (err) {
-      next(err);
-    }
-  },
-);
-
-router.delete("/knowledge/:id", requireAdmin, async (req, res, next) => {
-  try {
-    const id = String(req.params.id);
-    const existing = await prisma.knowledgeDocument.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!existing) {
-      next(notFound("Dokumen basis pengetahuan tidak ditemukan."));
-      return;
-    }
-    await prisma.knowledgeDocument.delete({ where: { id } });
     res.json({ success: true, ok: true, id });
   } catch (err) {
     next(err);

@@ -286,52 +286,6 @@ export type AiLogsListResponse = {
   totalPages: number;
 };
 
-export type WhatsappMessageItem = {
-  id: string;
-  waMessageId: string | null;
-  customerId: string | null;
-  customerName: string | null;
-  orderId: string | null;
-  orderCode: string | null;
-  aiParseLogId: string | null;
-  phoneNumber: string;
-  senderName: string | null;
-  direction: "INBOUND" | "OUTBOUND";
-  body: string;
-  intent: MessageIntentLabel | null;
-  intentCode: "PEMESANAN" | "TANYA_PRODUK" | "KELUHAN" | "LAINNYA" | null;
-  intentConfidence: number | null;
-  isAutoReply: boolean;
-  handoffRequired: boolean;
-  deliveryStatus: "RECEIVED" | "SENT" | "SIMULATED" | "FAILED";
-  modelName: string | null;
-  createdAt: string;
-};
-
-export type WhatsappStatusResponse = {
-  connected: boolean;
-  cloudApiConfigured: boolean;
-  autoReplyEnabled: boolean;
-  webhookPath: string;
-  config: {
-    phoneNumberId: string;
-    businessAccountId: string;
-    verifyToken: string;
-    hasAccessToken: boolean;
-    accessTokenMasked: string;
-    hasAppSecret: boolean;
-    verifiedName: string | null;
-    displayPhoneNumber: string | null;
-    qualityRating: string | null;
-    lastVerifiedAt: string | null;
-    source: "database" | "env" | "unconfigured";
-  };
-  stats: {
-    totalMessages: number;
-    autoReplies: number;
-    handoffCount: number;
-  };
-};
 
 export type AiReportItem = {
   id: string;
@@ -348,20 +302,3 @@ export type AiReportItem = {
   createdAt: string;
 };
 
-export type VectorSearchStatus = {
-  pgvectorInstalled: boolean;
-  nativeVectorColumnReady: boolean;
-  engine: "pgvector_native" | "postgresql_json_cosine";
-  embeddingDim: number;
-  documentCount: number;
-  recommendation: string;
-};
-
-export type KnowledgeDocumentItem = {
-  id: string;
-  title: string;
-  category: "PRODUK" | "FAQ" | "SOP" | "RIWAYAT_PESANAN";
-  content: string;
-  similarity?: number;
-  updatedAt: string;
-};

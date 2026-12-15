@@ -82,34 +82,5 @@ export const openApiSpec = {
     "/ai/reports/{id}": {
       delete: { summary: "Hapus satu laporan otomatis AI" },
     },
-    "/ai/knowledge": {
-      get: { summary: "Cari / daftar dokumen basis pengetahuan dengan Vector Search (pgvector / cosine)" },
-      post: { summary: "Tambah dokumen basis pengetahuan & hitung embedding vector" },
-    },
-    "/ai/knowledge/{id}": {
-      delete: { summary: "Hapus dokumen basis pengetahuan" },
-    },
-    "/whatsapp/webhook": {
-      get: { summary: "Verifikasi webhook Meta WhatsApp Business Cloud API" },
-      post: { summary: "Terima pesan masuk WhatsApp Business & jalankan balasan otomatis AI Chatbot terpadu" },
-    },
-    "/whatsapp/status": {
-      get: { summary: "Status koneksi Meta WhatsApp Business Cloud API, konfigurasi, & statistik" },
-    },
-    "/whatsapp/config": {
-      put: { summary: "Simpan kredensial Meta WhatsApp Business & toggle Balas Otomatis AI" },
-    },
-    "/whatsapp/test-connection": {
-      post: { summary: "Verifikasi langsung nomor WhatsApp Business ke Meta Graph API" },
-    },
-    "/whatsapp/test-send": {
-      post: { summary: "Kirim pesan uji nyata ke nomor WhatsApp via Meta Cloud API" },
-    },
-    "/whatsapp/messages": {
-      get: { summary: "Log pesan masuk WhatsApp Business, balasan otomatis AI, & antrean tindak lanjut" },
-    },
-    "/whatsapp/reply": {
-      post: { summary: "Kirim balasan langsung dari admin ke WhatsApp customer via Meta Cloud API" },
-    },
   },
 };

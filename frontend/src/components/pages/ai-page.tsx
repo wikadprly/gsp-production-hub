@@ -14,9 +14,7 @@ import type {
 import type { OrderFormValues } from "@/lib/order-form";
 import { PageTitle } from "@/components/ui/page-title";
 import { AiPasteForm } from "@/components/forms/ai-paste-form";
-import { WhatsappChatbotPanel } from "@/components/ai/whatsapp-chatbot-panel";
 import { AiReportsPanel } from "@/components/ai/ai-reports-panel";
-import { KnowledgeVectorPanel } from "@/components/ai/knowledge-vector-panel";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Icon } from "@/components/ui/icon";
 
@@ -243,7 +241,7 @@ export function AiPage({
   navigate: (page: Page, id?: string) => void;
   notify: (message: string, type?: "success" | "error" | "info") => void;
 }) {
-  const [activeTab, setActiveTab] = useState<"parser" | "whatsapp" | "reports" | "vector">("parser");
+  const [activeTab, setActiveTab] = useState<"parser" | "reports">("parser");
   const [logs, setLogs] = useState<AiLogsListResponse | null>(null);
   const [logsLoading, setLogsLoading] = useState(true);
   const [logsError, setLogsError] = useState<string | null>(null);
@@ -441,9 +439,9 @@ export function AiPage({
 
   return (
     <>
-      <PageTitle title="AI & WhatsApp" />
+      <PageTitle title="Asisten AI" />
 
-      <div className="ai-tabs-bar" role="tablist" aria-label="Fitur AI dan WhatsApp">
+      <div className="ai-tabs-bar" role="tablist" aria-label="Fitur Asisten AI">
         <button
           type="button"
           role="tab"
@@ -457,16 +455,6 @@ export function AiPage({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === "whatsapp"}
-          className={activeTab === "whatsapp" ? "active" : ""}
-          onClick={() => setActiveTab("whatsapp")}
-        >
-          <Icon name="chat" size={16} />
-          WhatsApp Chatbot
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={activeTab === "reports"}
           className={activeTab === "reports" ? "active" : ""}
           onClick={() => setActiveTab("reports")}
@@ -474,37 +462,9 @@ export function AiPage({
           <Icon name="file" size={16} />
           Laporan AI
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "vector"}
-          className={activeTab === "vector" ? "active" : ""}
-          onClick={() => setActiveTab("vector")}
-        >
-          <Icon name="search" size={16} />
-          Vector Search
-        </button>
       </div>
 
-      {activeTab === "whatsapp" && (
-        <WhatsappChatbotPanel
-          navigate={navigate}
-          notify={notify}
-          onOpenAiLog={async (logId) => {
-            try {
-              const log = await aiApi.getLog(logId);
-              handleResumeDraft(log);
-              setActiveTab("parser");
-            } catch (err) {
-              notify(extractApiError(err, "Gagal membuka draf pesanan dari pesan WA."), "error");
-            }
-          }}
-        />
-      )}
-
       {activeTab === "reports" && <AiReportsPanel notify={notify} />}
-
-      {activeTab === "vector" && <KnowledgeVectorPanel notify={notify} />}
 
       {activeTab === "parser" && (
         <>

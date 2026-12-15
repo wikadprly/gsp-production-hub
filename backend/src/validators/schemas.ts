@@ -271,66 +271,9 @@ export const updateAiLogStatusSchema = Joi.object({
     }),
 });
 
-export const whatsappConfigSchema = Joi.object({
-  phoneNumberId: Joi.string().trim().allow("").max(80).optional(),
-  businessAccountId: Joi.string().trim().allow("").max(80).optional(),
-  accessToken: Joi.string().trim().allow("").max(1000).optional(),
-  verifyToken: Joi.string().trim().min(4).max(160).optional(),
-  appSecret: Joi.string().trim().allow("").max(200).optional(),
-  autoReplyEnabled: Joi.boolean().optional(),
-})
-  .min(1)
-  .messages({
-    "object.min": "Minimal satu pengaturan WhatsApp harus dikirim.",
-  });
-
-export const whatsappTestSendSchema = Joi.object({
-  phoneNumber: Joi.string().trim().min(8).max(30).required().messages({
-    "string.empty": "Nomor WhatsApp tujuan wajib diisi.",
-    "any.required": "Nomor WhatsApp tujuan wajib diisi.",
-  }),
-  text: Joi.string().trim().min(2).max(1000).optional(),
-});
-
-export const whatsappReplySchema = Joi.object({
-  phoneNumber: Joi.string().trim().min(6).max(30).required(),
-  customerId: Joi.string().trim().allow("", null).max(100).optional(),
-  orderId: Joi.string().trim().allow("", null).max(100).optional(),
-  text: Joi.string().trim().min(1).max(4000).required().messages({
-    "string.empty": "Teks balasan tidak boleh kosong.",
-    "any.required": "Teks balasan wajib diisi.",
-  }),
-});
-
-export const whatsappMessagesQuerySchema = Joi.object({
-  phoneNumber: Joi.string().trim().allow("").max(30).default(""),
-  customerId: Joi.string().trim().allow("").max(100).default(""),
-  filter: Joi.string().valid("all", "handoff", "order", "complaint").default("all"),
-  limit: Joi.number().integer().min(5).max(200).default(50),
-});
-
 export const aiReportGenerateSchema = Joi.object({
   periodPreset: Joi.string().valid("7d", "30d", "month", "custom").default("30d"),
   dateFrom: Joi.string().pattern(ISO_DATE_REGEX).optional(),
   dateTo: Joi.string().pattern(ISO_DATE_REGEX).optional(),
   focusPrompt: Joi.string().trim().allow("", null).max(500).optional(),
-});
-
-export const knowledgeCreateSchema = Joi.object({
-  title: Joi.string().trim().min(3).max(160).required().messages({
-    "string.empty": "Judul dokumen pengetahuan wajib diisi.",
-    "any.required": "Judul dokumen pengetahuan wajib diisi.",
-  }),
-  category: Joi.string().valid("PRODUK", "FAQ", "SOP", "RIWAYAT_PESANAN").default("FAQ"),
-  content: Joi.string().trim().min(10).max(4000).required().messages({
-    "string.empty": "Isi konten pengetahuan wajib diisi.",
-    "string.min": "Konten minimal 10 karakter.",
-    "any.required": "Isi konten pengetahuan wajib diisi.",
-  }),
-});
-
-export const knowledgeQuerySchema = Joi.object({
-  q: Joi.string().trim().allow("").max(300).default(""),
-  category: Joi.string().valid("PRODUK", "FAQ", "SOP", "RIWAYAT_PESANAN", "").default(""),
-  limit: Joi.number().integer().min(1).max(50).default(12),
 });

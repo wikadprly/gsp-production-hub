@@ -19,7 +19,7 @@ export function Sidebar({
     ["customers", "users", "Customer"],
     ["queue", "queue", "Antrean"],
     ["add", "plus", "Tambah Pesanan"],
-    ["ai", "spark", "AI & WhatsApp"],
+    ["ai", "spark", "Asisten AI"],
   ] as [Page, string, string][];
   const activeKey = page === "customerDetail" ? "customers" : page === "detail" ? "orders" : page;
   return (
@@ -59,7 +59,7 @@ export function MobileNav({ page, navigate }: { page: Page; navigate: (p: Page) 
     ["dashboard", "grid", "Beranda"],
     ["orders", "box", "Pesanan"],
     ["customers", "users", "Customer"],
-    ["ai", "spark", "AI & WA"],
+    ["ai", "spark", "AI"],
     ["queue", "queue", "Antrean"],
   ] as [Page, string, string][];
   const activeKey = page === "customerDetail" ? "customers" : page === "detail" ? "orders" : page;
