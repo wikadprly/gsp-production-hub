@@ -58,16 +58,7 @@ const STATUS_RANK: Record<OrderStatus, number> = {
   [OrderStatus.DIKIRIM]: 4,
 };
 
-async function generateNextOrderCode(): Promise<string> {
-  const latest = await prisma.order.findFirst({
-    where: { orderCode: { startsWith: "GSP-" } },
-    orderBy: { orderCode: "desc" },
-    select: { orderCode: true },
-  });
-  const latestNum = latest ? Number(latest.orderCode.replace(/^GSP-/i, "")) : 3000;
-  const nextNum = Number.isFinite(latestNum) ? latestNum + 1 : Date.now() % 100000;
-  return `GSP-${String(nextNum).padStart(4, "0")}`;
-}
+import { createOrder } from "../services/orders.service";
 
 async function findOrderByIdentifier(identifier: string) {
   return prisma.order.findFirst({
@@ -176,182 +167,12 @@ router.get("/", requireAdmin, validateQuery(ordersListQuerySchema), async (req, 
 
 router.post("/", requireAdmin, validateBody(createOrderSchema), async (req, res, next) => {
   try {
-    const data = req.body as {
-      customerId?: string | null;
-      customer: string;
-      taskName?: string;
-      customerContact?: string;
-      product: string;
-      quantity: number;
-      received: string;
-      deadline: string;
-      design: string;
-      notes: string;
-      unitPrice: number;
-      paymentStatus: PaymentStatusLabel;
-      estimatedDurationDays?: number;
-      allowPartialDelivery?: boolean;
-      channel: OrderChannel;
-      aiParseLogId?: string;
-      details: DetailRow[];
-    };
-
-    const product = await prisma.product.findFirst({
-      where: {
-        OR: [{ id: data.product }, { name: { equals: data.product, mode: "insensitive" } }],
-      },
-    });
-
-    if (!product) {
-      next(badRequest(`Produk "${data.product}" tidak ditemukan.`));
-      return;
-    }
-
-    const detailsError = validateDetailRowsSync(data.quantity, data.details);
-    if (detailsError) {
-      next(badRequest(detailsError));
-      return;
-    }
-
-    const productProfile = getProductDetailProfile(product.name);
-
-    const receivedAt = new Date(`${data.received}T00:00:00.000Z`);
-    const deadlineAt = new Date(`${data.deadline}T00:00:00.000Z`);
-    const estimatedDurationDays =
-      data.estimatedDurationDays ??
-      estimateDurationDaysForProduct(
-        data.quantity,
-        product.defaultMinDays,
-        product.defaultMaxDays,
-      );
-    const estimatedRemainingDays = estimatedDurationDays;
-    const now = new Date();
-
-    const riskResult = await evaluateOrderRisk({
-      productName: product.name,
-      status: OrderStatus.PENGAJUAN,
-      quantity: data.quantity,
-      remainingQty: data.quantity,
-      deadlineAt,
-      assessedAt: now,
-      estimatedDurationDays,
-      estimatedRemainingDays,
-      requiresEmbroidery: product.requiresEmbroidery,
-      embroideryBatchSize: product.embroideryBatchSize,
-    });
-
-    const orderCode = await generateNextOrderCode();
     const adminId = req.user!.id;
-
-    const created = await prisma.$transaction(async (tx) => {
-      const linkedCustomer = await resolveOrCreateCustomer(tx, {
-        customerId: data.customerId,
-        name: data.customer,
-        phone: data.customerContact,
-      });
-      const taskName = data.taskName?.trim() || `${linkedCustomer.name} (${orderCode})`;
-
-      const order = await tx.order.create({
-        data: {
-          orderCode,
-          taskName,
-          customerId: linkedCustomer.id,
-          customerName: linkedCustomer.name,
-          customerContact: data.customerContact || linkedCustomer.phone || null,
-          channel: data.channel,
-          productId: product.id,
-          unitPrice: data.unitPrice,
-          quantity: data.quantity,
-          remainingQty: data.quantity,
-          shippedQty: 0,
-          allowPartialDelivery: Boolean(data.allowPartialDelivery),
-          status: OrderStatus.PENGAJUAN,
-          paymentStatus: LABEL_TO_PAYMENT[data.paymentStatus],
-          receivedAt,
-          deadlineAt,
-          estimatedDurationDays,
-          estimatedRemainingDays,
-          riskScore: riskResult.score,
-          riskCategory: riskResult.category,
-          riskReason: riskResult.reason,
-          riskAssessedAt: now,
-          designUrl: data.design || null,
-          notes: data.notes || null,
-          createdById: adminId,
-          items:
-            data.details.length > 0
-              ? {
-                  create: data.details.map((row, idx) => ({
-                    sortOrder: idx + 1,
-                    recipientName: row.name,
-                    size: normalizeSizeForProduct(product.name, row.size),
-                    sleeve: productProfile.hasSleeve
-                      ? LABEL_TO_SLEEVE[row.sleeve]
-                      : LABEL_TO_SLEEVE.Pendek,
-                    nameTag: row.nameTag || null,
-                    logoPosition: productProfile.hasLogoPosition
-                      ? row.logo || productProfile.defaultLogo
-                      : null,
-                    extra: row.extra || null,
-                    notes: row.notes || null,
-                    isUncertain: Boolean(row.uncertain),
-                  })),
-                }
-              : undefined,
-          statusHistory: {
-            create: {
-              fromStatus: null,
-              toStatus: OrderStatus.PENGAJUAN,
-              note: data.aiParseLogId
-                ? "Pesanan dibuat dari hasil analisis AI"
-                : data.allowPartialDelivery
-                  ? "Pesanan baru dicatat admin (pengiriman bertahap diaktifkan)"
-                  : "Pesanan baru dicatat admin",
-              changedById: adminId,
-              changedAt: now,
-            },
-          },
-          riskAssessments: {
-            create: {
-              score: riskResult.score,
-              category: riskResult.category,
-              reason: riskResult.reason,
-              factors: riskResult.factors,
-              estimatedRemainingDays,
-              deadlineAtSnapshot: deadlineAt,
-              statusAtSnapshot: OrderStatus.PENGAJUAN,
-              modelVersion: riskResult.modelVersion,
-              assessedAt: now,
-            },
-          },
-        },
-        include: orderDetailInclude,
-      });
-
-      if (data.aiParseLogId) {
-        await tx.aiParseLog.updateMany({
-          where: { id: data.aiParseLogId },
-          data: {
-            orderId: order.id,
-            customerId: linkedCustomer.id,
-            status: AiParseStatus.SAVED,
-            needsReview: false,
-            reviewedAt: now,
-          },
-        });
-      }
-
-      return order;
-    });
-
+    const { created, riskResult } = await createOrder(req.body as Parameters<typeof createOrder>[0], adminId);
     res.status(201).json({
       success: true,
       order: mapOrderDetail(created),
-      riskService: {
-        mode: riskResult.serviceMode,
-        modelVersion: riskResult.modelVersion,
-        notice: riskResult.serviceNotice,
-      },
+      riskService: { mode: riskResult.serviceMode, modelVersion: riskResult.modelVersion, notice: riskResult.serviceNotice },
     });
   } catch (err) {
     next(err);

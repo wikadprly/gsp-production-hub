@@ -888,9 +888,20 @@ async function main() {
 
   console.log("Memulai seeding database GSP Apparel Production Hub...");
 
-  // 1. Seed akun admin demo (sesuai README.md & login.tsx)
+  // 1. Seed akun admin (SEED_ADMIN_PASSWORD wajib di production; default dev-only)
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@gspapparel.id";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "admin123";
+  const adminPasswordEnv = process.env.SEED_ADMIN_PASSWORD;
+  if (!adminPasswordEnv && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SEED_ADMIN_PASSWORD wajib diisi saat NODE_ENV=production. Jalankan seed dengan password admin yang kuat.",
+    );
+  }
+  const adminPassword = adminPasswordEnv ?? "admin123";
+  if (!adminPasswordEnv) {
+    console.warn(
+      "⚠ SEED_ADMIN_PASSWORD tidak diset. Menggunakan password default dev (admin123). Jangan gunakan di production.",
+    );
+  }
 
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },

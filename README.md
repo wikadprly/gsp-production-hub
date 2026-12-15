@@ -94,7 +94,8 @@ pnpm dev                 # http://localhost:5173
 
 ### Akun Demo (seed)
 - Email: `admin@gspapparel.id`
-- Password: `admin123` (ubah lewat `SEED_ADMIN_PASSWORD` untuk non-dev)
+- Password default dev: `admin123` (hanya bila `SEED_ADMIN_PASSWORD` tidak diset dan bukan production)
+- Untuk non-dev/production, set `SEED_ADMIN_PASSWORD` sebelum `pnpm db:seed` (wajib saat `NODE_ENV=production`)
 
 ## Verifikasi Cepat
 ```bash
