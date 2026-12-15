@@ -424,15 +424,15 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
           </button>
         </div>
         <div className="contact-cards">
-          <div>
+          <a href="https://www.instagram.com/gsp.apparell/" target="_blank" rel="noreferrer">
             <span>
               <Icon name="external" />
             </span>
             <p>
               <small>Instagram</small>
-              <b>@gspapparel</b>
+              <b>@gsp.apparell</b>
             </p>
-          </div>
+          </a>
           <a href="https://maps.google.com/?q=Gayamsari+Semarang" target="_blank" rel="noreferrer">
             <span>
               <Icon name="grid" />
@@ -472,7 +472,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
               <a href="#kontak" aria-label="WhatsApp GSP">
                 WA
               </a>
-              <a href="#kontak" aria-label="Instagram GSP">
+              <a href="https://www.instagram.com/gsp.apparell/" target="_blank" rel="noreferrer" aria-label="Instagram GSP">
                 IG
               </a>
               <a
@@ -493,7 +493,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             </div>
             <div>
               <small>Instagram</small>
-              <b>@gspapparel</b>
+              <b>@gsp.apparell</b>
             </div>
             <div>
               <small>Alamat</small>
