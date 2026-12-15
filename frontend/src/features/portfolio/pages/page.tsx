@@ -144,7 +144,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             </span>
             <p>
               <b>Berbasis di Gayamsari, Semarang</b>
-              <small>Melayani konsultasi kebutuhan apparel custom</small>
+              <small>Melayani pesanan apparel custom</small>
             </p>
           </div>
         </div>
@@ -174,16 +174,15 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
           <h2>We Bring Your Apparel Ideas to Life.</h2>
           <p>
             GSP Apparel adalah usaha konveksi yang berlokasi di Gayamsari, Semarang. Selama sekitar
-            dua tahun, kami membantu pelanggan mewujudkan kebutuhan apparel untuk berbagai kegiatan
-            dan identitas tim.
+            dua tahun, kami mengerjakan apparel custom untuk berbagai kegiatan dan kebutuhan identitas tim.
           </p>
           <p>
-            Kami berkomitmen memahami kebutuhan setiap pelanggan terlebih dahulu, lalu menyesuaikan
-            pilihan produk, bahan, warna, ukuran, dan detail desain sebelum proses produksi dimulai.
+            Sebelum produksi, kami diskusikan dulu pilihan produk, bahan, warna, ukuran, dan detail
+            desain yang dibutuhkan.
           </p>
           <div className="about-points">
             <span>
-              <Icon name="check" size={14} /> Konsultasi spesifikasi
+              <Icon name="check" size={14} /> Diskusi spesifikasi
             </span>
             <span>
               <Icon name="check" size={14} /> Pilihan produk beragam
@@ -199,8 +198,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             <h2>Satu tempat untuk berbagai kebutuhan apparel.</h2>
           </div>
           <p>
-            Konsultasikan spesifikasi produk agar pilihan bahan dan detail sesuai dengan kebutuhan
-            Anda.
+            Pilih jenis produk, lalu diskusikan bahan, warna, ukuran, dan detail desain dengan tim kami.
           </p>
         </div>
         <div className="product-grid">
@@ -227,7 +225,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
                 <h3>{name}</h3>
                 <p>{description}</p>
                 <span>
-                  {selectedProduct === name ? "Tutup detail" : "Lihat opsi"} <b>→</b>
+                  {selectedProduct === name ? "Tutup detail" : "Pilih produk"} <b>→</b>
                 </span>
               </div>
             </article>
@@ -246,7 +244,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
               </p>
             </div>
             <a href="#kontak">
-              Konsultasikan produk <Icon name="arrow" size={15} />
+              Tanya produk ini <Icon name="arrow" size={15} />
             </a>
           </div>
         )}
@@ -259,8 +257,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             <h2>Lihat detail dari setiap pengerjaan.</h2>
           </div>
           <p>
-            Galeri ini menggunakan visual contoh dan dapat diganti dengan dokumentasi produksi asli
-            GSP Apparel.
+            Beberapa contoh produk dan detail pengerjaan apparel custom GSP Apparel.
           </p>
         </div>
         <div className="gallery-filters" aria-label="Filter portofolio">
@@ -303,7 +300,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
       <section className="why-section reveal">
         <div className="why-heading">
           <span className="eyebrow">Mengapa GSP Apparel?</span>
-          <h2>Solusi apparel yang menyesuaikan kebutuhan Anda.</h2>
+          <h2>Apparel custom untuk organisasi, tim, dan komunitas.</h2>
         </div>
         <div className="why-grid">
           {[
@@ -324,7 +321,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             ],
             [
               "help",
-              "Konsultasi sebelum pesan",
+              "Diskusi sebelum pesan",
               "Diskusikan bahan, warna, ukuran, jumlah, dan detail produk terlebih dahulu.",
             ],
           ].map(([number, title, body]) => (
@@ -342,7 +339,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
       <section className="order-section reveal" id="pesan">
         <div className="order-intro">
           <span className="eyebrow">Cara Pemesanan</span>
-          <h2>Lima langkah sederhana dari konsultasi sampai pesanan diterima.</h2>
+          <h2>Lima langkah dari diskusi awal sampai pesanan diterima.</h2>
           <p>
             Anda tidak perlu menyiapkan semuanya sendiri. Tim GSP akan membantu mendiskusikan
             detail yang dibutuhkan.
@@ -412,10 +409,10 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
 
       <section className="contact-section reveal" id="kontak">
         <div>
-          <span className="eyebrow">Contact Us</span>
-          <h2>Have a Project in Mind? Let's Talk!</h2>
+          <span className="eyebrow">Kontak</span>
+          <h2>Ingin pesan apparel custom?</h2>
           <p>
-            Ceritakan kebutuhan apparel Anda dan diskusikan spesifikasinya bersama GSP Apparel.
+            Ceritakan kebutuhan apparel Anda, kami bantu diskusikan spesifikasi dan detail pesanan.
           </p>
           <button
             className="portfolio-primary"
