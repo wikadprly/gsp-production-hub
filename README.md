@@ -124,15 +124,15 @@ pemilihan sumber daya teknologi yang sesuai kebutuhan setiap learning path, yait
 meliputi bahasa pemrograman, framework, library, API, model, database, layanan deployment,
 dataset, serta dokumentasi teknis.
 
-Dalam pengembangan sistem, aplikasi dibangun secara **terpisah (decoupled)** dengan **Frontend menggunakan Vite** (`frontend/`, React 19, TypeScript, Tailwind CSS v4, dan **Axios**) dan **Backend menggunakan Express.js** (`backend/`, TypeScript, **Joi** untuk validasi skema, **Axios**, serta Prisma ORM + PostgreSQL) — **bukan Next.js**. Database **PostgreSQL** dirancang siap deploy pada **Supabase** termasuk dukungan pencarian kemiripan berbasis vektor (**`pgvector`**; lihat kajian teknis di [`docs/database-supabase-pgvector.md`](docs/database-supabase-pgvector.md)). Layanan Generative AI (parsing pesanan, chatbot WhatsApp Business terpadu, laporan otomatis AI) dan model Data Science diakses **melalui Backend Express.js**, bukan langsung dari Frontend. Pengujian memakai data contoh/sintetis; data pribadi pelanggan dan informasi sensitif tidak digunakan tanpa izin.
+Dalam pengembangan sistem, aplikasi dibangun secara **terpisah (decoupled)** dengan **Frontend menggunakan Vite** (`frontend/`, React 19, TypeScript, Tailwind CSS v4, dan **Axios**) dan **Backend menggunakan Express.js** (`backend/`, TypeScript, **Joi** untuk validasi skema, **Axios**, serta Prisma ORM + PostgreSQL) - **bukan Next.js**. Database menggunakan **PostgreSQL** (lokal / Supabase) yang dikelola lewat Prisma ORM. Layanan Generative AI (parsing pesanan & laporan operasional otomatis) dan model Data Science diakses **melalui Backend Express.js**, bukan langsung dari Frontend. Pengujian memakai data contoh/sintetis; data pribadi pelanggan dan informasi sensitif tidak digunakan tanpa izin.
 
 | Kategori | Teknologi/Sumber Daya | Fungsi | Status Akses | Catatan/Batas |
 |---|---|---|---|---|
 | Frontend (Decoupled) | **Vite**, React 19, React Router, Tailwind CSS v4, Axios | Antarmuka web admin responsif (desktop & ponsel) dengan bundler **Vite** (bukan Next.js) dan networking call Axios ke `/api/v1/*`. | Open source, tersedia | Berjalan terpisah di `frontend/`; siap deploy Netlify / Cloudflare Pages. |
-| Backend (Decoupled) | **Express.js**, Node.js, Joi, Axios, Prisma ORM | REST API berversi (`/api/v1/*`), autentikasi admin, manajemen Customer & pesanan (termasuk pengiriman bertahap), webhook WhatsApp Business, validasi Joi, serta gerbang ke layanan Gen AI & Data Science. | Open source, tersedia | Berjalan terpisah di `backend/`; dokumentasi OpenAPI tersedia di `/api/v1/docs`. |
-| Database & Vector | **PostgreSQL** (Lokal / **Supabase** + **`pgvector`**) | Menyimpan `customers`, `orders`, `order_shipments`, `order_item_details`, `order_status_histories`, `whatsapp_messages`, `ai_parse_logs`, `ai_reports`, `risk_assessments`, dan `knowledge_documents` (vector search). | Supabase Free Tier / Lokal | Lihat kajian & panduan aktivasi `pgvector` di `docs/database-supabase-pgvector.md`. |
+| Backend (Decoupled) | **Express.js**, Node.js, Joi, Axios, Prisma ORM | REST API berversi (`/api/v1/*`), autentikasi admin, manajemen Customer & pesanan (termasuk pengiriman bertahap), validasi Joi, serta gerbang ke layanan Gen AI & Data Science. | Open source, tersedia | Berjalan terpisah di `backend/`; dokumentasi OpenAPI tersedia di `/api/v1/docs`. |
+| Database | **PostgreSQL** (Lokal / **Supabase**) | Menyimpan `users`, `customers`, `products`, `orders`, `order_shipments`, `order_item_details`, `order_status_histories`, `ai_parse_logs`, `ai_reports`, dan `risk_assessments`. | Supabase Free Tier / Lokal | Dikelola lewat Prisma ORM; lihat `backend/prisma/schema.prisma`. |
 | Authentication | Signed HMAC Session (httpOnly Cookie + Bearer Token) | Login untuk membatasi akses dashboard dan pengelolaan pesanan kepada admin, mendukung deployment cross-origin. | Tersedia | Satu role (`ADMIN`); sesi persisten meski halaman di-refresh. |
-| Generative AI | FastAPI Gen AI / Gemini API (via Backend) | Mengolah teks pesanan WhatsApp/Instagram/CSV menjadi data terstruktur & klasifikasi intent (Pemesanan, Tanya Produk, Keluhan, Lainnya). | Diakses melalui Backend | Riwayat tersimpan di `ai_parse_logs`; penanganan error jelas & fallback terinformasi. |
+| Generative AI | FastAPI Gen AI / Gemini API (via Backend) | Mengolah teks pesanan WhatsApp/Instagram/CSV menjadi data terstruktur, klasifikasi intent (Pemesanan, Tanya Produk, Keluhan, Lainnya), dan menyusun laporan operasional otomatis berbasis metrik periode. | Diakses melalui Backend | Riwayat tersimpan di `ai_parse_logs` & `ai_reports`; ada fallback rule-based/template saat LLM tidak tersedia. |
 | Data Science | Python, pandas, scikit-learn / Baseline Model (via Backend) | Prediksi skor risiko keterlambatan (0–100), kategori risiko, kapasitas mesin bordir (@12 pcs), dan rekomendasi prioritas. | Open source, tersedia | Tampil pada Dashboard, Antrean & Timeline, serta Detail Pesanan. |
 | Deployment (Free Tier) | Netlify / Cloudflare Pages (FE), Render (BE), Neon (DB) | Deploy aplikasi publik agar dapat diakses dari browser desktop maupun ponsel. | Free tier | Konfigurasi siap pakai di `render.yaml`, `frontend/netlify.toml`, `docs/deployment.md`. |
 | Dokumentasi & Kontrak | Git, GitHub, OpenAPI (`/api/v1/docs`), Mockup & Kontrak API | Mockup sebelum pengembangan (`docs/mockup-and-design.md`) dan kontrak API tim FE/BE/GenAI/DS (`docs/api-contract.md`). | Tersedia | Repo bersama dengan riwayat Git terkelola. |
@@ -306,7 +306,7 @@ render.yaml                   # Blueprint deploy Render Free Tier (Backend Expre
 | `/orders/:id` | Detail pesanan, **Edit Pesanan** penuh, **Pesan Ulang**, **Pengiriman Bertahap**, status stepper, rincian, & prediksi risiko DS |
 | `/customers` | **Daftar Customer / Pemesan** (pencarian, filter pelanggan repeat order, tambah customer, + pesanan cepat) |
 | `/customers/:id` | Detail profil customer, seluruh riwayat pesanan terkait, tambah pesanan baru, & **Pesan Ulang** |
-| `/ai` | **AI & WhatsApp**: Rapikan Pesanan, **WhatsApp Business & Chatbot AI Terpadu**, **Laporan Otomatis AI**, & **Vector Search (`pgvector`)** |
+| `/ai` | **AI**: Rapikan Pesanan (parsing teks/CSV) & **Laporan Otomatis AI** |
 | `/queue` | Antrean & timeline produksi (termasuk pesanan `Dikirim Sebagian`) + Rekomendasi Prioritas Data Science |
 
 ---
@@ -339,13 +339,13 @@ Password : admin123
 
 **Sudah diterapkan:**
 
-- Arsitektur **decoupled**: Frontend (**Vite** + React 19 + Tailwind CSS v4 + **Axios**) terpisah dari Backend (**Express.js** + `/api/v1/*` + **Joi** + Prisma ORM) — bukan Next.js.
-- Penyimpanan persisten di **PostgreSQL** (siap **Supabase** + ekstensi **`pgvector`**) meliputi `users`, `customers`, `products`, `orders`, `order_shipments`, `order_item_details`, `order_status_histories`, `whatsapp_messages`, `ai_parse_logs`, `ai_reports`, `risk_assessments`, dan `knowledge_documents`.
+- Arsitektur **decoupled**: Frontend (**Vite** + React 19 + Tailwind CSS v4 + **Axios**) terpisah dari Backend (**Express.js** + `/api/v1/*` + **Joi** + Prisma ORM) - bukan Next.js.
+- Penyimpanan persisten di **PostgreSQL** (lokal / Supabase) meliputi `users`, `customers`, `products`, `orders`, `order_shipments`, `order_item_details`, `order_status_histories`, `ai_parse_logs`, `ai_reports`, dan `risk_assessments`.
 - **Manajemen Data Customer & Repeat Order:** setiap pesanan tertaut ke `customers`, halaman *Daftar Customer* & *Detail Customer*, dukungan tambah pesanan langsung & *Pesan Ulang*, serta **Edit Pesanan penuh** kapan saja.
 - **Pengiriman Bertahap / Parsial:** status `Dikirim Sebagian` (`DIKIRIM_SEBAGIAN`) tetap aktif di Dashboard, Daftar Pesanan, dan Antrean Prioritas bersama pencatatan tahap pengiriman (`order_shipments`) & pemantauan sisa kirim.
-- **Integrasi WhatsApp Business & AI Chatbot Terpadu + Laporan Otomatis AI:** webhook Meta Cloud API (`/api/v1/whatsapp/webhook`) & simulator terintegrasi satu pipeline dengan AI Chatbot (didukung Vector Search RAG) dan generator **Laporan Otomatis AI** (`/api/v1/ai/reports/generate`).
-- Hasil tim **Data Science** (distribusi risiko, skor 0–100, rekomendasi prioritas, kapasitas mesin bordir @12 pcs, dan riwayat penilaian risiko) tampil pada Dashboard, Antrean & Timeline, serta Detail Pesanan.
-- Dokumentasi kajian Supabase & pgvector (`docs/database-supabase-pgvector.md`), mockup (`docs/mockup-and-design.md`), kontrak API (`docs/api-contract.md` + `/api/v1/docs`), dan konfigurasi deployment free tier (`render.yaml`, `frontend/netlify.toml`, `docs/deployment.md`).
+- **AI Parsing & Laporan Operasional:** teks pesan/CSV diparse menjadi draf pesanan terstruktur (Gemini + fallback rule-based) dan admin dapat menghasilkan **Laporan Otomatis AI** berbasis metrik periode (`/api/v1/ai/reports/generate`) dengan fallback template.
+- Hasil tim **Data Science** (distribusi risiko, skor 0-100, rekomendasi prioritas, kapasitas mesin bordir @12 pcs, dan riwayat penilaian risiko) tampil pada Dashboard, Antrean & Timeline, serta Detail Pesanan.
+- Dokumentasi mockup (`docs/mockup-and-design.md`), kontrak API (`docs/api-contract.md` + `/api/v1/docs`), dan konfigurasi deployment free tier (`render.yaml`, `frontend/netlify.toml`, `docs/deployment.md`).
 
 ---
 
