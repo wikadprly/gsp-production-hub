@@ -13,7 +13,7 @@ router = APIRouter(tags=["AI Automated Reports"])
 @router.post(
     "/reports/generate",
     response_model=ReportGenerateResponse,
-    summary="Hasilkan laporan operasional otomatis berbasis data produksi, pengiriman, customer, & WA",
+    summary="Hasilkan laporan operasional otomatis berbasis data produksi , pengiriman, dan customer",
 )
 async def generate_report(req: ReportGenerateRequest) -> ReportGenerateResponse:
     """Menyusun laporan manajerial Markdown menggunakan Gemini LLM atau template deterministik."""

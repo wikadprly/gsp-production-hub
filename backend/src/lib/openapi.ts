@@ -61,7 +61,7 @@ export const openApiSpec = {
       post: { summary: "Klasifikasi intent & ekstraksi pesanan via Backend Gen AI + simpan ke ai_parse_logs" },
     },
     "/ai/parse-names": {
-      post: { summary: "Ekstrak daftar nama/ukuran/lengan dari teks mentah WA/Excel" },
+      post: { summary: "Ekstrak daftar nama/ukuran/lengan dari teks mentah chat/Excel" },
     },
     "/ai/logs": {
       get: { summary: "Ambil riwayat pemrosesan Gen AI yang tersimpan di PostgreSQL" },

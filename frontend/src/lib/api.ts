@@ -1,4 +1,4 @@
-import { apiClient, setStoredToken } from "./api-client";
+import { apiClient } from "./api-client";
 import type {
   AiLogItem,
   AiLogsListResponse,
@@ -24,19 +24,14 @@ export const authApi = {
     return data.user;
   },
   async login(email: string, password: string) {
-    const { data } = await apiClient.post<{ user: AuthUser; token?: string }>("/auth/login", {
+    const { data } = await apiClient.post<{ user: AuthUser }>("/auth/login", {
       email,
       password,
     });
-    if (data.token) setStoredToken(data.token);
     return data.user;
   },
   async logout() {
-    try {
-      await apiClient.post("/auth/logout");
-    } finally {
-      setStoredToken(null);
-    }
+    await apiClient.post("/auth/logout");
   },
 };
 

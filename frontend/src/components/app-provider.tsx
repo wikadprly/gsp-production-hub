@@ -113,15 +113,15 @@ export function useApp() {
 }
 
 const PAGE_PATHS: Record<Page, string> = {
-  dashboard: "/",
-  orders: "/orders",
-  customers: "/customers",
-  customerDetail: "/customers",
-  finance: "/finance",
-  add: "/orders/new",
-  ai: "/ai",
-  queue: "/queue",
-  detail: "/orders",
+  dashboard: "/admin",
+  orders: "/admin/orders",
+  customers: "/admin/customers",
+  customerDetail: "/admin/customers",
+  finance: "/admin/finance",
+  add: "/admin/orders/new",
+  ai: "/admin/ai",
+  queue: "/admin/queue",
+  detail: "/admin/orders",
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -203,14 +203,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const navigate = useCallback(
     (next: Page, id?: string) => {
       if (next === "detail" && id) {
-        routerNavigate(`/orders/${encodeURIComponent(id)}`);
+        routerNavigate(`/admin/orders/${encodeURIComponent(id)}`);
         return;
       }
       if (next === "customerDetail" && id) {
-        routerNavigate(`/customers/${encodeURIComponent(id)}`);
+        routerNavigate(`/admin/customers/${encodeURIComponent(id)}`);
         return;
       }
-      routerNavigate(PAGE_PATHS[next] ?? "/");
+      routerNavigate(PAGE_PATHS[next] ?? "/admin");
     },
     [routerNavigate],
   );
@@ -235,7 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await authApi.logout();
     } finally {
       setUser(null);
-      routerNavigate("/");
+      routerNavigate("/", { replace: true });
       notify("Anda telah keluar dari sesi admin.", "info");
     }
   }, [notify, routerNavigate]);
@@ -455,7 +455,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDeleteOrder(null);
       setRefreshKey((v) => v + 1);
       notify(`Pesanan ${targetId} berhasil dihapus`);
-      if (pathname.startsWith("/orders/")) {
+      if (pathname.startsWith("/admin/orders/")) {
         navigate("orders");
       }
     } catch (err) {

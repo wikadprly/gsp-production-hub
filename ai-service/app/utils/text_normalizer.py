@@ -12,9 +12,9 @@ from typing import Iterable
 
 from sklearn.base import BaseEstimator, TransformerMixin
 
-# Kamus normalisasi umum singkatan WA Indonesia, istilah konveksi, & kosakata Jawa-Semarang
+# Kamus normalisasi umum singkatan chat Indonesia, istilah konveksi, & kosakata Jawa-Semarang
 SLANG_MAP: dict[str, str] = {
-    # Singkatan umum WA Indonesia
+    # Singkatan umum chat Indonesia
     "yg": "yang",
     "dgn": "dengan",
     "dg": "dengan",
@@ -138,7 +138,7 @@ _TOKEN_RE = re.compile(r"[a-zA-Z0-9]+|[^\s\w]")
 
 
 def normalize_chat_text(text: str) -> str:
-    """Lowercase dan normalkan singkatan WA / kosakata Jawa menjadi bahasa baku ringan."""
+    """Lowercase dan normalkan singkatan chat / kosakata Jawa menjadi bahasa baku ringan."""
     if not isinstance(text, str):
         return ""
     lowered = text.lower().strip()
@@ -151,7 +151,7 @@ def normalize_chat_text(text: str) -> str:
 
 
 class IndonesianChatNormalizer(BaseEstimator, TransformerMixin):
-    """Scikit-learn transformer untuk normalisasi teks chat WA Indonesia & Jawa."""
+    """Scikit-learn transformer untuk normalisasi teks chat Indonesia & Jawa."""
 
     def fit(self, X: Iterable[str], y: object = None) -> "IndonesianChatNormalizer":
         return self

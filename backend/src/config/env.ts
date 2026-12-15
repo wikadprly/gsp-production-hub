@@ -15,16 +15,23 @@ function parseOrigins(raw: string | undefined): string[] {
     .filter(Boolean);
 }
 
+const DEFAULT_AUTH_SECRET = "gsp-apparel-local-dev-secret-change-in-production";
+const authSecret = process.env.AUTH_SECRET || DEFAULT_AUTH_SECRET;
+
 export const env = {
   port: Number(process.env.PORT || 4000),
   nodeEnv: process.env.NODE_ENV || "development",
   isProd: process.env.NODE_ENV === "production",
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN),
   databaseUrl: process.env.DATABASE_URL || "",
-  authSecret: process.env.AUTH_SECRET || "gsp-apparel-local-dev-secret-change-in-production",
+  authSecret,
   aiServiceUrl: (process.env.AI_SERVICE_URL || "").trim().replace(/\/+$/, ""),
   aiServiceTimeoutMs: Math.max(12000, Number(process.env.AI_SERVICE_TIMEOUT_MS || 25000)),
   // Model risiko keterlambatan juga dilayani ai-service (POST {AI_SERVICE_URL}/risk-score).
   riskServiceTimeoutMs: Math.max(1000, Number(process.env.RISK_SERVICE_TIMEOUT_MS || 5000)),
   riskStrictMode: process.env.RISK_STRICT_MODE === "true" || process.env.AI_STRICT_MODE === "true",
 };
+
+if (env.isProd && (!process.env.AUTH_SECRET || authSecret === DEFAULT_AUTH_SECRET)) {
+  throw new Error("AUTH_SECRET wajib diisi dengan nilai rahasia yang kuat di production.");
+}

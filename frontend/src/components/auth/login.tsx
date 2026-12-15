@@ -33,15 +33,20 @@ export function Login({
       <div className="login-decoration one" />
       <div className="login-decoration two" />
       <section className="login-card">
+        {onBack && (
+          <button type="button" className="ghost-btn" onClick={onBack} style={{ marginBottom: 12, alignSelf: "flex-start" }}>
+            &larr; Kembali ke website
+          </button>
+        )}
         <div className="login-brand">
           <span className="brand-mark">G</span>
-          <h1>GSP Order System</h1>
-          <p>Kelola pesanan konveksi dengan lebih mudah.</p>
+          <h1>GSP Admin</h1>
+          <p>Khusus admin untuk mengelola pesanan & produksi.</p>
         </div>
         <form onSubmit={submit}>
           <div className="login-heading">
-            <h2>Selamat datang</h2>
-            <p>Masuk untuk melanjutkan ke dashboard.</p>
+            <h2>Masuk Admin</h2>
+            <p>Gunakan akun admin untuk membuka dashboard.</p>
           </div>
           {error && (
             <div className="login-error">
