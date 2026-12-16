@@ -14,6 +14,31 @@ export const loginSchema = Joi.object({
   }),
 });
 
+export const updateProfileSchema = Joi.object({
+  name: Joi.string().trim().min(2).max(120).optional(),
+  email: Joi.string().trim().email().max(160).optional(),
+  currentPassword: Joi.string().min(1).required().messages({
+    "string.empty": "Kata sandi saat ini wajib diisi untuk konfirmasi.",
+    "any.required": "Kata sandi saat ini wajib diisi untuk konfirmasi.",
+  }),
+})
+  .or("name", "email")
+  .messages({
+    "object.missing": "Isi nama atau email yang ingin diubah.",
+  });
+
+export const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().min(1).required().messages({
+    "string.empty": "Kata sandi saat ini wajib diisi.",
+    "any.required": "Kata sandi saat ini wajib diisi.",
+  }),
+  newPassword: Joi.string().min(8).max(128).required().messages({
+    "string.empty": "Kata sandi baru wajib diisi.",
+    "string.min": "Kata sandi baru minimal 8 karakter.",
+    "any.required": "Kata sandi baru wajib diisi.",
+  }),
+});
+
 export const detailRowSchema = Joi.object({
   id: Joi.string().optional(),
   name: Joi.string().trim().min(1).max(120).required().messages({

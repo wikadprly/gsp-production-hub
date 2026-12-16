@@ -18,7 +18,8 @@ export type Page =
   | "add"
   | "ai"
   | "detail"
-  | "queue";
+  | "queue"
+  | "settings";
 
 export type CustomerItem = {
   id: string;

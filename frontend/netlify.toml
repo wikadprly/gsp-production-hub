@@ -1,7 +1,15 @@
-[build]
+﻿[build]
   base = "frontend"
   command = "corepack enable && pnpm install --prod=false --frozen-lockfile=false && pnpm build"
   publish = "dist"
+
+# Proxy API ke backend Render (same-origin) agar cookie auth tidak diblokir browser.
+# Jika URL Render backend berubah, ganti target di bawah.
+[[redirects]]
+  from = "/api/v1/*"
+  to = "https://gsp-production-hub-backend.onrender.com/api/v1/:splat"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"

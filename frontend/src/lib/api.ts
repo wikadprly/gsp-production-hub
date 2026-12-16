@@ -33,6 +33,14 @@ export const authApi = {
   async logout() {
     await apiClient.post("/auth/logout");
   },
+  async updateProfile(payload: { name?: string; email?: string; currentPassword: string }) {
+    const { data } = await apiClient.patch<{ user: AuthUser }>("/auth/profile", payload);
+    return data.user;
+  },
+  async changePassword(payload: { currentPassword: string; newPassword: string }) {
+    const { data } = await apiClient.post<{ message?: string }>("/auth/change-password", payload);
+    return data;
+  },
 };
 
 export const productsApi = {

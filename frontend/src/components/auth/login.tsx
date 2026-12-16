@@ -39,7 +39,7 @@ export function Login({
           </button>
         )}
         <div className="login-brand">
-          <span className="brand-mark">G</span>
+          <img className="brand-logo" src="/logo-gsp.jpg" alt="Logo GSP Apparel" />
           <h1>GSP Admin</h1>
           <p>Khusus admin untuk mengelola pesanan & produksi.</p>
         </div>

@@ -25,7 +25,7 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <button className="brand" onClick={() => navigate("dashboard")}>
-        <span className="brand-mark">G</span>
+        <img className="brand-logo" src="/logo-gsp.jpg" alt="Logo GSP Apparel" />
         <span>
           <b>GSP</b>
           <small>Order System</small>
@@ -41,6 +41,10 @@ export function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
+        <button className={activeKey === "settings" ? "active" : ""} onClick={() => navigate("settings")}>
+          <Icon name="gear" />
+          <span>Pengaturan</span>
+        </button>
         <button onClick={onGuide}>
           <Icon name="help" />
           <span>Panduan</span>
