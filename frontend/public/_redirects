@@ -1,2 +1,6 @@
-/api/v1/*  https://gsp-production-hub-backend.onrender.com/api/v1/:splat  200
+﻿# Proxy API ke backend Render (same-origin) agar cookie session tidak diblokir browser.
+# GANTI domain di bawah dengan URL Render backend Anda yang aktif.
+# Aturan ini HARUS di atas fallback SPA.
+/api/*  https://gsp-production-hub-api.onrender.com/api/:splat  200
+
 /*    /index.html   200
