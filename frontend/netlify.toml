@@ -1,4 +1,4 @@
-[build]
+﻿[build]
   base = "frontend"
   command = "corepack enable && pnpm install --prod=false --frozen-lockfile=false && pnpm build"
   publish = "dist"
@@ -7,7 +7,7 @@
 # GANTI URL di bawah dengan URL Render backend Anda yang aktif.
 [[redirects]]
   from = "/api/*"
-  to = "https://gsp-production-hub-api.onrender.com/api/:splat"
+  to = "https://gsp-production-hub-backend.onrender.com/api/:splat"
   status = 200
   force = true
 
