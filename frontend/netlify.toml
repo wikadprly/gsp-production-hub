@@ -3,6 +3,14 @@
   command = "corepack enable && pnpm install --prod=false --frozen-lockfile=false && pnpm build"
   publish = "dist"
 
+# Proxy API ke backend Render agar FE & API same-origin (cookie session tidak diblokir sebagai 3rd-party).
+# GANTI URL di bawah dengan URL Render backend Anda yang aktif.
+[[redirects]]
+  from = "/api/*"
+  to = "https://gsp-production-hub-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
