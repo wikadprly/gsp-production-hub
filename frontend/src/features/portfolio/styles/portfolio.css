@@ -57,6 +57,17 @@ html {
   color: #94a3b8;
   font-size: 9px;
 }
+
+.brand-mark.brand-logo-img {
+  height: 44px;          
+  width: auto;           
+  object-fit: contain;
+  background: transparent;
+  padding: 0;
+  border-radius: 6px;    
+  mix-blend-mode: multiply;
+}
+
 .portfolio-nav nav {
   display: flex;
   gap: 32px;
@@ -576,6 +587,30 @@ html {
   background:
     linear-gradient(rgba(12, 40, 57, .9), rgba(12, 40, 57, .94)),
     url("../assets/gsp-product-apparel.png") center 42% / cover;
+}
+footer-logo-img {
+  height: 40px;
+  width: auto;
+  object-fit: contain;
+  background: #ffffff; /* karena logo-gsp.jpg masih putih, kasih frame bersih di footer gelap */
+  padding: 4px 8px;
+  border-radius: 8px;
+  display: block;
+}
+
+.footer-social-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  display: block;
+}
+
+.footer-btn-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  display: inline-block;
+  vertical-align: middle;
 }
 .footer-main {
   width: min(1120px, calc(100% - 48px));

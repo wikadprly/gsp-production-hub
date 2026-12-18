@@ -4,6 +4,12 @@ import portfolioHero from "../assets/gsp-portfolio-hero.png";
 import apparelPortfolio from "../assets/gsp-product-apparel.png";
 import detailPortfolio from "../assets/gsp-product-details.png";
 import { Icon } from "../../../components/ui/icon";
+import whatsappIcon from "../assets/whatsapp.png";
+import instagramIcon from "../assets/instagram.png";
+import mapIcon from "../assets/map.png";
+import whatsappBlueIcon from "../assets/whatsapp-blue.png";
+import instagramBlueIcon from "../assets/instagram-blue.png";
+import mapBlueIcon from "../assets/map-blue.png";
 
 export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
   const [portfolioFilter, setPortfolioFilter] = useState("Semua");
@@ -12,6 +18,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [lightboxItem, setLightboxItem] = useState<string[] | null>(null);
   const [openFaq, setOpenFaq] = useState(0);
+  const [hoveredSocial, setHoveredSocial] = useState<"wa" | "ig" | "map" | null>(null);
 
   const products = [
     ["Kemeja PDH", "Seragam formal organisasi", "sky"],
@@ -79,7 +86,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
     <main className="portfolio-page">
       <header className={`portfolio-nav ${navScrolled ? "scrolled" : ""}`}>
         <a className="portfolio-brand" href="#beranda" aria-label="GSP Apparel">
-          <span className="brand-mark">G</span>
+         <img src="/logo-gsp.jpg" alt="GSP Apparel Logo" className="brand-mark brand-logo-img" />
           <span>
             <b>GSP Apparel</b>
             <small>Konveksi Semarang</small>
@@ -458,7 +465,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
         <div className="footer-main">
           <div className="footer-company">
             <div className="footer-brand">
-              <span className="brand-mark">G</span>
+              <img src="/logo-gsp.jpg" alt="GSP Apparel" className="brand-mark footer-logo-img"/>
               <span>
                 <b>GSP Apparel</b>
                 <small>Konveksi Semarang</small>
@@ -469,27 +476,38 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
               kebutuhan produk Anda bersama tim GSP.
             </p>
             <div className="footer-socials" aria-label="Media sosial GSP Apparel">
-              <a href="#kontak" aria-label="WhatsApp GSP">
-                WA
+              <a href="#kontak" aria-label="WhatsApp GSP" onMouseEnter={() => setHoveredSocial("wa")} onMouseLeave={() => setHoveredSocial(null)} onFocus={() => setHoveredSocial("wa")} onBlur={() => setHoveredSocial(null)}>
+                <img src={hoveredSocial === "wa" ? whatsappBlueIcon : whatsappIcon} alt="WhatsApp" className="footer-social-icon" />
               </a>
-              <a href="https://www.instagram.com/gsp.apparell/" target="_blank" rel="noreferrer" aria-label="Instagram GSP">
-                IG
+              <a href="https://www.instagram.com/gsp.apparell/" 
+                target="_blank" 
+                rel="noreferrer" 
+                aria-label="Instagram GSP" 
+                onMouseEnter={() => setHoveredSocial("ig")} 
+                onMouseLeave={() => setHoveredSocial(null)} 
+                onFocus={() => setHoveredSocial("ig")} 
+                onBlur={() => setHoveredSocial(null)}>
+                <img src={hoveredSocial === "ig" ? instagramBlueIcon : instagramIcon} alt="Instagram" className="footer-social-icon" />
               </a>
               <a
                 href="https://maps.google.com/?q=Gayamsari+Semarang"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Lokasi GSP"
+                onMouseEnter={() => setHoveredSocial("map")}
+                onMouseLeave={() => setHoveredSocial(null)}
+                onFocus={() => setHoveredSocial("map")}
+                onBlur={() => setHoveredSocial(null)}
               >
-                MP
+                <img src={hoveredSocial === "map" ? mapBlueIcon : mapIcon} alt="Lokasi Maps" className="footer-social-icon" />
               </a>
             </div>
           </div>
           <div className="footer-contact">
             <span className="footer-label">Hubungi Kami</span>
             <div>
-              <small>WhatsApp Business</small>
-              <b>Nomor admin akan ditambahkan</b>
+              <small>WhatsApp</small>
+              <b>08</b>
             </div>
             <div>
               <small>Instagram</small>
@@ -499,14 +517,6 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
               <small>Alamat</small>
               <b>Gayamsari, Semarang, Jawa Tengah</b>
             </div>
-            <button
-              className="footer-whatsapp"
-              onClick={() =>
-                window.alert("Tambahkan nomor WhatsApp Business GSP untuk mengaktifkan tombol ini.")
-              }
-            >
-              <span>WA</span> Hubungi Customer Service
-            </button>
           </div>
           <div className="footer-links">
             <span className="footer-label">Jelajahi</span>
@@ -517,9 +527,6 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
               <a href="#pesan">Cara Pemesanan</a>
               <a href="#kontak">Kontak & Lokasi</a>
             </nav>
-            <button onClick={onAdmin}>
-              <Icon name="logout" size={15} /> Masuk Admin
-            </button>
           </div>
         </div>
         <div className="footer-bottom">
