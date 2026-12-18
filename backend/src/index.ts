@@ -2,6 +2,15 @@ import { env } from "./config/env";
 import { createApp } from "./app";
 import { prisma } from "./lib/prisma";
 
+process.on("unhandledRejection", (reason) => {
+  console.error("[GSP API] Unhandled rejection:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("[GSP API] Uncaught exception:", err);
+  process.exit(1);
+});
+
 const app = createApp();
 
 const server = app.listen(env.port, () => {
