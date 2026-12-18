@@ -25,7 +25,20 @@ data pelanggan asli.
 
 ---
 
-## 2. AI Order Parsing (`POST /parse-order`)
+## 2. Sumber dan Pembuatan Data Dummy
+
+GSP Apparel memberikan contoh pencatatan pesanan yang kami gunakan sebagai acuan untuk menentukan kolom dan kategori data, seperti jenis produk, status pengerjaan, dan status pembayaran. Karena catatan pesanan lengkap tidak tersedia, kami menggunakan 3.000 pesanan simulasi untuk analisis dan pengujian model.
+
+Dataset yang dipakai di notebook tersimpan pada sheet **Data Dummy** di [Data_Dummy_GSP_Apparel (1).xlsx](data/synthetic/Data_Dummy_GSP_Apparel%20%281%29.xlsx). Skor risiko pada dataset dihitung dengan membandingkan sisa hari sebelum tenggat dengan perkiraan waktu yang masih dibutuhkan untuk menyelesaikan pesanan.
+
+Untuk membuat data simulasi baru dengan format yang sama, gunakan [generator_data_pesanan_gsp.py](scripts/generator_data_pesanan_gsp.py). Skrip ini membuat contoh pesanan dengan variasi produk, jumlah barang, status pengerjaan, dan tenggat. Setelah `openpyxl` terpasang, jalankan perintah berikut dari folder utama repository.
+
+```bash
+python ai-service/scripts/generator_data_pesanan_gsp.py --jumlah 3000 --seed 42 --output ai-service/data/synthetic/Data_Dummy_GSP_Generator.xlsx
+```
+---
+
+## 3. AI Order Parsing (`POST /parse-order`)
 
 ### Cara kerja
 
@@ -110,7 +123,7 @@ Catatan:
 
 ---
 
-## 3. Model Risiko Keterlambatan (`POST /risk-score`)
+## 4. Model Risiko Keterlambatan (`POST /risk-score`)
 
 ### Rumusan masalah ML
 
@@ -199,7 +212,7 @@ Notebook lengkap (data assessment, EDA, feature engineering, training, evaluasi,
 
 ---
 
-## 4. Endpoint API
+## 5. Endpoint API
 
 | Endpoint | Metode | Deskripsi |
 |---|---|---|
@@ -209,7 +222,7 @@ Notebook lengkap (data assessment, EDA, feature engineering, training, evaluasi,
 | `/health` | GET | Status layanan: Gemini terkonfigurasi, versi prompt, intent model & model risiko termuat |
 | `/docs` | GET | Swagger UI |
 
-## 5. Struktur Folder
+## 6. Struktur Folder
 
 ```
 ai-service/
@@ -249,7 +262,7 @@ ai-service/
 └── Dockerfile · Procfile · requirements.txt · .env.example
 ```
 
-## 6. Menjalankan
+## 7. Menjalankan
 
 ```powershell
 python -m venv .venv
