@@ -20,6 +20,7 @@ export function Sidebar({
     ["queue", "queue", "Antrean"],
     ["add", "plus", "Tambah Pesanan"],
     ["ai", "spark", "Asisten AI"],
+    ["portfolio", "image", "Portofolio"],
   ] as [Page, string, string][];
   const activeKey = page === "customerDetail" ? "customers" : page === "detail" ? "orders" : page;
   return (

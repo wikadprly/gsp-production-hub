@@ -19,7 +19,8 @@ export type Page =
   | "ai"
   | "detail"
   | "queue"
-  | "settings";
+  | "settings"
+  | "portfolio";
 
 export type CustomerItem = {
   id: string;
