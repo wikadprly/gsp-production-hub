@@ -11,3 +11,6 @@ frontend/.env
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Local uploaded files
+backend/uploads/

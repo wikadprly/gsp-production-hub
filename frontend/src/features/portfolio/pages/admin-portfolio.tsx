@@ -12,6 +12,7 @@ import {
 } from "../api/portfolio.api";
 import { Icon } from "@/components/ui/icon";
 import { useApp } from "@/components/app-provider";
+import { extractApiError } from "@/lib/api-client";
 
 const SECTION_LABELS: Record<PortfolioSection, string> = {
   PRODUCT: "Produk Kami",
@@ -52,7 +53,7 @@ export default function AdminPortfolioPage() {
       const data = await fetchAdminPortfolio();
       setItems(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat data portofolio");
+      setError(extractApiError(err, "Gagal memuat data portofolio."));
     } finally {
       setLoading(false);
     }
@@ -167,7 +168,7 @@ export default function AdminPortfolioPage() {
       resetForm();
       await loadItems();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan data portofolio");
+      setError(extractApiError(err, "Gagal menyimpan data portofolio."));
     } finally {
       setSaving(false);
     }
@@ -179,7 +180,7 @@ export default function AdminPortfolioPage() {
       notify(!item.isActive ? "Item ditampilkan di landing page." : "Item disembunyikan.");
       await loadItems();
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Gagal mengubah status item.", "error");
+      notify(extractApiError(err, "Gagal mengubah status item."), "error");
     }
   }
 
@@ -191,7 +192,7 @@ export default function AdminPortfolioPage() {
       notify("Item portofolio berhasil dihapus.");
       await loadItems();
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Gagal menghapus item.", "error");
+      notify(extractApiError(err, "Gagal menghapus item."), "error");
     }
   }
 

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import "../styles/portfolio.css";
 import portfolioHero from "../assets/gsp-portfolio-hero.png";
 import apparelPortfolio from "../assets/gsp-product-apparel.png";
 import detailPortfolio from "../assets/gsp-product-details.png";
-import { Icon } from "../../../components/ui/icon";
+import { Icon } from "@/components/ui/icon";
 import whatsappIcon from "../assets/whatsapp.png";
 import instagramIcon from "../assets/instagram.png";
 import mapIcon from "../assets/map.png";
@@ -158,6 +158,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
     if (!apiLoaded || apiItems === null) return FALLBACK_GALLERY;
 
     const apiGallery = apiItems.filter((item) => item.section === "GALLERY");
+    if (apiGallery.length === 0) return FALLBACK_GALLERY;
     return [...apiGallery]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((item, index) => {
@@ -276,11 +277,11 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
           </h1>
           <p>
             GSP Apparel melayani kebutuhan apparel custom untuk organisasi, perusahaan, sekolah,
-            dan komunitas—dibuat sesuai desain dan spesifikasi Anda.
+            dan komunitasâ€”dibuat sesuai desain dan spesifikasi Anda.
           </p>
           <div className="hero-actions">
             <a className="portfolio-primary" href="#produk">
-              Lihat Produk <span>↓</span>
+              Lihat Produk <span>â†“</span>
             </a>
             <a className="portfolio-secondary" href="#kontak">
               Hubungi Kami
@@ -314,7 +315,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
         <div className="about-visual">
           <img src={apparelPortfolio} alt="Pilihan produk apparel custom GSP" />
           <span>
-            <b>± 2 tahun</b> menjalankan usaha konveksi
+            <b>Â± 2 tahun</b> menjalankan usaha konveksi
           </span>
         </div>
         <div className="about-copy">
@@ -373,7 +374,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
                 <h3>{product.name}</h3>
                 <p>{product.description}</p>
                 <span>
-                  Detail produk <b>→</b>
+                  Detail produk <b>â†’</b>
                 </span>
               </div>
             </article>
@@ -576,7 +577,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             Ceritakan kebutuhan apparel Anda, kami bantu diskusikan spesifikasi dan detail pesanan.
           </p>
           <button className="portfolio-primary">
-            Hubungi via WhatsApp <span>→</span>
+            Hubungi via WhatsApp <span>â†’</span>
           </button>
         </div>
         <div className="contact-cards">
@@ -700,8 +701,8 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 GSP Apparel. Seluruh hak cipta dilindungi.</span>
-          <span>Gayamsari · Semarang · Indonesia</span>
+          <span>Â© 2026 GSP Apparel. Seluruh hak cipta dilindungi.</span>
+          <span>Gayamsari Â· Semarang Â· Indonesia</span>
         </div>
       </footer>
 
@@ -722,7 +723,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
                 onClick={() => setProductModal(null)}
                 aria-label="Tutup detail produk"
               >
-                ×
+                Ã—
               </button>
             </div>
             <h3>{productModal.name}</h3>
@@ -737,7 +738,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
                 href="#kontak"
                 onClick={() => setProductModal(null)}
               >
-                Diskusikan di Kontak <span>→</span>
+                Diskusikan di Kontak <span>â†’</span>
               </a>
               <button
                 type="button"
@@ -764,7 +765,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             onClick={() => setLightboxItem(null)}
             aria-label="Tutup pratinjau"
           >
-            ×
+            Ã—
           </button>
           <button
             className="lightbox-arrow previous"
@@ -774,7 +775,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             }}
             aria-label="Foto sebelumnya"
           >
-            ←
+            â†
           </button>
           <div className="lightbox-content" onMouseDown={(event) => event.stopPropagation()}>
             <img
@@ -802,7 +803,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             }}
             aria-label="Foto berikutnya"
           >
-            →
+            â†’
           </button>
         </div>
       )}

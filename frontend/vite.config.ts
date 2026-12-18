@@ -17,6 +17,10 @@ export default defineConfig({
         target: process.env.VITE_DEV_PROXY_TARGET || "http://localhost:4000",
         changeOrigin: true,
       },
+      "/uploads": {
+        target: process.env.VITE_DEV_PROXY_TARGET || "http://localhost:4000",
+        changeOrigin: true,
+      },
     },
   },
 });

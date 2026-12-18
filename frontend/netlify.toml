@@ -11,6 +11,13 @@
   status = 200
   force = true
 
+# Proxy file upload portfolio yang disimpan backend.
+[[redirects]]
+  from = "/uploads/*"
+  to = "https://gsp-production-hub-backend.onrender.com/uploads/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

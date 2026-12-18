@@ -302,3 +302,39 @@ export const aiReportGenerateSchema = Joi.object({
   dateTo: Joi.string().pattern(ISO_DATE_REGEX).optional(),
   focusPrompt: Joi.string().trim().allow("", null).max(500).optional(),
 });
+
+export const portfolioListQuerySchema = Joi.object({
+  section: Joi.string().valid("PRODUCT", "GALLERY").optional(),
+});
+
+export const createPortfolioSchema = Joi.object({
+  section: Joi.string().valid("PRODUCT", "GALLERY").default("GALLERY"),
+  category: Joi.string().valid("KEMEJA", "JAKET", "KAOS", "ATRIBUT").default("ATRIBUT"),
+  name: Joi.string().trim().min(2).max(160).required().messages({
+    "string.empty": "Nama item portofolio wajib diisi.",
+    "any.required": "Nama item portofolio wajib diisi.",
+  }),
+  description: Joi.string().trim().min(2).max(2000).required().messages({
+    "string.empty": "Deskripsi portofolio wajib diisi.",
+    "any.required": "Deskripsi portofolio wajib diisi.",
+  }),
+  tone: Joi.string().trim().valid("sky", "navy", "slate", "cream", "aqua", "blue", "amber", "mint").default("sky"),
+  cropPosition: Joi.string().trim().valid("left", "center", "right").default("center"),
+  imageUrl: Joi.string().trim().max(500).allow("", null).default(null),
+  sortOrder: Joi.number().integer().min(0).max(10000).default(0),
+  isActive: Joi.boolean().default(true),
+});
+
+export const updatePortfolioSchema = Joi.object({
+  section: Joi.string().valid("PRODUCT", "GALLERY").optional(),
+  category: Joi.string().valid("KEMEJA", "JAKET", "KAOS", "ATRIBUT").optional(),
+  name: Joi.string().trim().min(2).max(160).optional(),
+  description: Joi.string().trim().min(2).max(2000).optional(),
+  tone: Joi.string().trim().valid("sky", "navy", "slate", "cream", "aqua", "blue", "amber", "mint").optional(),
+  cropPosition: Joi.string().trim().valid("left", "center", "right").optional(),
+  imageUrl: Joi.string().trim().max(500).allow("", null).optional(),
+  sortOrder: Joi.number().integer().min(0).max(10000).optional(),
+  isActive: Joi.boolean().optional(),
+})
+  .min(1)
+  .messages({ "object.min": "Minimal satu data portofolio harus diubah." });
