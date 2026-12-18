@@ -199,7 +199,94 @@ Notebook lengkap (data assessment, EDA, feature engineering, training, evaluasi,
 
 ---
 
-## 4. Endpoint API
+## 4. Preprocessing Data
+
+Setiap model menerima data yang sudah dibersihkan dan diubah ke bentuk yang dipahami model. Langkahnya
+berbeda untuk tiap jenis data.
+
+### 4.1 Teks chat → AI Order Parsing (Gemini)
+
+| Tahap | Proses | Lokasi |
+|---|---|---|
+| Validasi input | Teks kosong ditolak (HTTP 422); `tanggal_referensi` divalidasi sebagai tanggal ISO | `app/schemas/parse_order.py` |
+| Penyaringan intent | Pesan diklasifikasi dulu oleh intent model; pesan yang jelas bukan pesanan tidak dikirim ke Gemini (hemat kuota) | `app/services/parser_service.py` |
+| Penyisipan konteks | Tanggal referensi disisipkan ke prompt agar "besok", "2 minggu lagi", dan tanggal tanpa tahun bisa dihitung | `build_system_prompt()` |
+| Normalisasi output (post-processing) | Sinonim produk → 8 kategori resmi (`kaus`/`t-shirt` → `Kaos`, `rompi` → `Vest`), tanggal bebas → `YYYY-MM-DD`, `"180"`/`"seratus"` → `180`, `biji` → `buah`, `"45rb"`/`"Rp45.000"` → `45000`, `"dp"`/`"uang muka"` → `DP`, confidence di-clamp 0–1, nilai `"null"`/`"-"` → `null` | `ParserService.postprocess()`, `app/utils/order_extractor.py` |
+| Validasi skema output | Hasil akhir divalidasi Pydantic (`HasilParsing`); output yang tidak sesuai dianggap gagal dan dialihkan ke fallback | `app/schemas/parse_order.py` |
+
+### 4.2 Teks chat → intent model (pre-filter)
+
+Pipeline scikit-learn di `models/intent_model.joblib` (notebook `notebooks/Intent_Classification.ipynb`):
+
+1. **Normalisasi slang** (`IndonesianChatNormalizer`, `app/utils/text_normalizer.py`): huruf kecil, tokenisasi,
+   lalu ± 110 singkatan WA dan kosakata Jawa-Semarang diganti ke bahasa baku ringan
+   (`yg` → `yang`, `bwt` → `buat`, `kmrn` → `kemarin`, `rego` → `harga`, `suwek` → `sobek`).
+2. **Vektorisasi TF-IDF gabungan**: n-gram kata (1–2) dan n-gram karakter (3–5, `char_wb`) agar tahan
+   terhadap salah ketik dan singkatan.
+3. **Logistic Regression** dengan `class_weight="balanced"` untuk 4 intent (`pesanan_baru`,
+   `pertanyaan_produk`, `keluhan`, `lainnya`).
+
+### 4.3 Data pesanan → model risiko keterlambatan
+
+Dikerjakan di `notebooks/Model_Risiko.ipynb`:
+
+| Tahap | Proses |
+|---|---|
+| Data assessment | Cek kolom wajib, nilai kosong, duplikasi baris dan nama pesanan, validasi nilai kategorikal, rentang numerik, konsistensi progres vs estimasi sisa pengerjaan, dan urutan tanggal. Hasil: tidak ada data yang perlu dihapus. 288 pesanan lewat deadline dipertahankan karena itu kondisi keterlambatan nyata, bukan kesalahan data. |
+| Parsing tanggal | `Deadline`, `Tanggal Masuk`, `Waktu Penilaian` diubah ke tipe datetime |
+| Feature engineering | `Sisa Hari Deadline` = Deadline − Waktu Penilaian; `Selisih Waktu Pengerjaan` = Sisa Hari Deadline − Estimasi Sisa Pengerjaan |
+| Filter & pelabelan | Hanya pesanan aktif (bukan Selesai) yang dipakai; target biner `is_high_risk` = Kategori Risiko Tinggi |
+| Pembagian data | Time-based split pada `Waktu Penilaian` (80% data lama untuk train, 20% data baru untuk test, tanpa tumpang-tindih waktu) untuk mencegah kebocoran data |
+| Encoding & scaling | `ColumnTransformer`: `OneHotEncoder(handle_unknown="ignore")` untuk `Barang` dan `Progres`; `StandardScaler` untuk fitur numerik (Logistic Regression) atau passthrough (model pohon). Preprocessing disimpan **di dalam pipeline**, jadi saat serving ai-service cukup mengirim data mentah. |
+
+Saat serving (`app/services/risk_service.py`), dua fitur turunan di atas dihitung ulang dengan rumus yang sama
+dari input API, sehingga data inferensi diproses identik dengan data latih.
+
+---
+
+## 5. Sumber Data, API & Library
+
+### Data
+
+Semua data adalah **data sintetis**. Tidak ada data pelanggan asli maupun dataset publik.
+
+| Data | Sumber / cara pembuatan | Dipakai untuk |
+|---|---|---|
+| `data/synthetic/Data_Dummy_GSP_Apparel (1).xlsx`, sheet **Data Dummy** (3.000 pesanan) | Dibangkitkan tim dengan generator data sintetis, meniru kategori produk dan alur status produksi GSP Apparel. Kolom dijelaskan di `docs/Data_Dictionary.md`. | Melatih & menguji model risiko; label ground truth parsing |
+| Sheet **Data Parsing** → `gsp_chat_parsing_input.jsonl` (3.000 chat) | Kalimat chat pemesanan dibangkitkan dari template dan dipasangkan ke baris Data Dummy lewat `id_chat` | Evaluasi parsing (`ground_truth_parsing.csv`, `sampel_evaluasi_150.csv`) |
+| `sampel_tantangan_30.csv`, `sampel_harga_pembayaran_20.csv` | Ditulis manual oleh tim (slang WA, bahasa Jawa, multi-item, harga/DP) lewat `scripts/build_ground_truth.py` | Evaluasi parsing kasus sulit |
+| `intent_dataset.csv` (458 kalimat) | `scripts/build_intent_dataset.py`: 80 chat dari `gsp_chat_parsing_input.jsonl` + 378 kalimat sintetis buatan tim (`synthetic_informal`, `synthetic_other`) | Melatih & menguji intent model |
+| `intent_edge_cases.csv` (15 kalimat) | Ditulis manual: 8 kalimat ambigu + 7 di luar konteks | Uji ketahanan intent model |
+
+Keterbatasan: karena kalimat dan label dibangkitkan dengan aturan, akurasi pada data sintetis lebih tinggi
+daripada yang bisa diharapkan pada chat dan pesanan sungguhan.
+
+### API eksternal
+
+| API | Dipakai untuk | Sumber |
+|---|---|---|
+| **Google Gemini API**, model `gemini-3.5-flash-lite` (free tier, 15 request/menit) | AI Order Parsing (`/parse-order`), balasan chatbot otomatis, dan laporan otomatis | [ai.google.dev](https://ai.google.dev/) via SDK `google-genai` |
+
+### Library
+
+| Library | Versi | Dipakai untuk | Sumber |
+|---|---|---|---|
+| FastAPI | 0.115.* | Web framework REST API | [fastapi.tiangolo.com](https://fastapi.tiangolo.com/) |
+| Uvicorn | 0.32.* | ASGI server | [uvicorn.org](https://www.uvicorn.org/) |
+| Pydantic / pydantic-settings | 2.* | Validasi skema request/response & konfigurasi `.env` | [docs.pydantic.dev](https://docs.pydantic.dev/) |
+| google-genai | 1.* | Client Gemini API | [github.com/googleapis/python-genai](https://github.com/googleapis/python-genai) |
+| scikit-learn | 1.9.0 | Intent model & model risiko (pipeline, TF-IDF, Logistic Regression, Random Forest, Gradient Boosting, metrik) | [scikit-learn.org](https://scikit-learn.org/) |
+| pandas | 3.0.* | Pengolahan data & evaluasi | [pandas.pydata.org](https://pandas.pydata.org/) |
+| joblib | 1.5.* | Menyimpan & memuat artefak model `.joblib` | [joblib.readthedocs.io](https://joblib.readthedocs.io/) |
+| openpyxl | 3.* | Membaca `Data_Dummy_GSP_Apparel (1).xlsx` | [openpyxl.readthedocs.io](https://openpyxl.readthedocs.io/) |
+| python-dotenv | 1.* | Memuat `.env` | [pypi.org/project/python-dotenv](https://pypi.org/project/python-dotenv/) |
+| python-multipart | 0.0.* | Dependensi form FastAPI | [pypi.org/project/python-multipart](https://pypi.org/project/python-multipart/) |
+| pytest, httpx, anyio | 8.* / 0.28.* / 4.* | Pengujian otomatis endpoint | [pytest.org](https://docs.pytest.org/) |
+| NumPy, Matplotlib | — (hanya notebook) | Perhitungan & visualisasi di notebook | [numpy.org](https://numpy.org/), [matplotlib.org](https://matplotlib.org/) |
+
+---
+
+## 6. Endpoint API
 
 | Endpoint | Metode | Deskripsi |
 |---|---|---|
@@ -209,7 +296,7 @@ Notebook lengkap (data assessment, EDA, feature engineering, training, evaluasi,
 | `/health` | GET | Status layanan: Gemini terkonfigurasi, versi prompt, intent model & model risiko termuat |
 | `/docs` | GET | Swagger UI |
 
-## 5. Struktur Folder
+## 7. Struktur Folder
 
 ```
 ai-service/
@@ -249,7 +336,7 @@ ai-service/
 └── Dockerfile · Procfile · requirements.txt · .env.example
 ```
 
-## 6. Menjalankan
+## 8. Menjalankan
 
 ```powershell
 python -m venv .venv
