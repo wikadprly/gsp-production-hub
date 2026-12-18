@@ -280,8 +280,14 @@ function FinanceRoute() {
 
 function PortfolioRoute() {
   const { loggedIn } = useApp();
-  if (loggedIn) return <Navigate to="/admin" replace />;
-  return <Portfolio onAdmin={() => (window.location.href = "/admin/login")} />;
+  return (
+    <Portfolio
+      isAdmin={loggedIn}
+      onAdmin={() => {
+        window.location.href = loggedIn ? "/admin" : "/admin/login";
+      }}
+    />
+  );
 }
 
 function AdminLoginRoute() {

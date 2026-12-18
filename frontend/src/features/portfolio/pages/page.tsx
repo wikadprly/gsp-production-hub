@@ -1,8 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import "../styles/portfolio.css";
 import portfolioHero from "../assets/gsp-portfolio-hero.png";
-import apparelPortfolio from "../assets/gsp-product-apparel.png";
-import detailPortfolio from "../assets/gsp-product-details.png";
 import { Icon } from "@/components/ui/icon";
 import whatsappIcon from "../assets/whatsapp.png";
 import instagramIcon from "../assets/instagram.png";
@@ -16,6 +14,9 @@ import {
   type PortfolioCategory,
   type PortfolioItem,
 } from "../api/portfolio.api";
+
+const apparelPortfolio = "/portfolio/gsp-product-apparel.png";
+const detailPortfolio = "/portfolio/gsp-product-details.png";
 
 type CropPosition = "left" | "center" | "right";
 
@@ -111,7 +112,13 @@ const FALLBACK_GALLERY: GalleryEntry[] = [
   },
 ];
 
-export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
+export default function Portfolio({
+  onAdmin,
+  isAdmin = false,
+}: {
+  onAdmin: () => void;
+  isAdmin?: boolean;
+}) {
   const [portfolioFilter, setPortfolioFilter] = useState("Semua");
   const [menuOpen, setMenuOpen] = useState(false);
   const [navScrolled, setNavScrolled] = useState(false);
@@ -133,7 +140,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
       } catch {
         if (!active) return;
         setApiItems(null);
-        setApiLoaded(false);
+        setApiLoaded(true);
       }
     })();
     return () => {
@@ -155,10 +162,10 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
   }, [apiItems, apiLoaded]);
 
   const portfolioItems = useMemo<GalleryEntry[]>(() => {
-    if (!apiLoaded || apiItems === null) return FALLBACK_GALLERY;
+    if (!apiLoaded) return FALLBACK_GALLERY;
+    if (apiItems === null) return [];
 
     const apiGallery = apiItems.filter((item) => item.section === "GALLERY");
-    if (apiGallery.length === 0) return FALLBACK_GALLERY;
     return [...apiGallery]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((item, index) => {
@@ -253,8 +260,8 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
         </nav>
         <div className="portfolio-nav-actions">
           <button className="admin-login-button" onClick={onAdmin}>
-            <Icon name="logout" size={17} />
-            Masuk Admin
+            <Icon name={isAdmin ? "external" : "logout"} size={17} />
+            {isAdmin ? "Buka Admin" : "Masuk Admin"}
           </button>
           <button
             className={`portfolio-menu-button ${menuOpen ? "open" : ""}`}

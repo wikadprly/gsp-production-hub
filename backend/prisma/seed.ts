@@ -9,6 +9,8 @@ import {
   OrderChannel,
   OrderStatus,
   PaymentStatus,
+  PortfolioCategory,
+  PortfolioSection,
   Prisma,
   PrismaClient,
   RiskCategory,
@@ -90,6 +92,71 @@ const MASTER_PRODUCTS = [
     defaultMaxDays: 8,
   },
 ] as const;
+
+const PORTFOLIO_SEED_ITEMS: Array<{
+  section: PortfolioSection;
+  category: PortfolioCategory;
+  name: string;
+  description: string;
+  imageUrl: string;
+  cropPosition: "left" | "center" | "right";
+  tone: string;
+}> = [
+  {
+    section: PortfolioSection.GALLERY,
+    category: PortfolioCategory.KEMEJA,
+    name: "Kemeja PDH Organisasi",
+    description: "Bordir identitas dan detail saku",
+    imageUrl: "/portfolio/gsp-product-apparel.png",
+    cropPosition: "left",
+    tone: "sky",
+  },
+  {
+    section: PortfolioSection.GALLERY,
+    category: PortfolioCategory.JAKET,
+    name: "Jaket Angkatan",
+    description: "Kombinasi warna dan detail rib",
+    imageUrl: "/portfolio/gsp-product-apparel.png",
+    cropPosition: "center",
+    tone: "navy",
+  },
+  {
+    section: PortfolioSection.GALLERY,
+    category: PortfolioCategory.ATRIBUT,
+    name: "Vest Lapangan",
+    description: "Banyak saku untuk aktivitas tim",
+    imageUrl: "/portfolio/gsp-product-apparel.png",
+    cropPosition: "right",
+    tone: "slate",
+  },
+  {
+    section: PortfolioSection.GALLERY,
+    category: PortfolioCategory.KAOS,
+    name: "Kaos Acara",
+    description: "Sablon custom untuk kebutuhan kegiatan",
+    imageUrl: "/portfolio/gsp-product-details.png",
+    cropPosition: "left",
+    tone: "cream",
+  },
+  {
+    section: PortfolioSection.GALLERY,
+    category: PortfolioCategory.ATRIBUT,
+    name: "Lanyard & ID Card",
+    description: "Paket identitas untuk panitia",
+    imageUrl: "/portfolio/gsp-product-details.png",
+    cropPosition: "center",
+    tone: "aqua",
+  },
+  {
+    section: PortfolioSection.GALLERY,
+    category: PortfolioCategory.ATRIBUT,
+    name: "Plakat & Pin Identitas",
+    description: "Detail kecil yang memperkuat identitas",
+    imageUrl: "/portfolio/gsp-product-details.png",
+    cropPosition: "right",
+    tone: "amber",
+  },
+];
 
 const FICTIONAL_NAMES = [
   "Lia Prameswari",
@@ -836,6 +903,28 @@ function getFallbackDataset(): {
   return { orders: fallbackOrders, parsingByRow };
 }
 
+async function seedPortfolioItems(createdById: string) {
+  let created = 0;
+  for (const [sortOrder, item] of PORTFOLIO_SEED_ITEMS.entries()) {
+    const existing = await prisma.portfolioItem.findFirst({
+      where: { section: item.section, name: item.name },
+      select: { id: true },
+    });
+    if (existing) continue;
+    await prisma.portfolioItem.create({
+      data: {
+        ...item,
+        sortOrder,
+        isActive: true,
+        createdById,
+      },
+    });
+    created += 1;
+  }
+  console.log(`✔ ${created} item galeri portofolio awal disimpan.`);
+  console.log(`  Total galeri portofolio bawaan: ${PORTFOLIO_SEED_ITEMS.length} item.`);
+}
+
 async function main() {
   const startedAt = Date.now();
   const isDryRun = process.argv.includes("--dry-run");
@@ -915,6 +1004,8 @@ async function main() {
     },
   });
   console.log(`✔ Admin siap: ${admin.email}`);
+
+  await seedPortfolioItems(admin.id);
 
   // 2. Seed 8 master produk
   const productMap = new Map<string, { id: string; requiresEmbroidery: boolean }>();

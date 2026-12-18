@@ -30,6 +30,9 @@ export const env = {
   // Model risiko keterlambatan juga dilayani ai-service (POST {AI_SERVICE_URL}/risk-score).
   riskServiceTimeoutMs: Math.max(1000, Number(process.env.RISK_SERVICE_TIMEOUT_MS || 5000)),
   riskStrictMode: process.env.RISK_STRICT_MODE === "true" || process.env.AI_STRICT_MODE === "true",
+  supabaseUrl: (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, ""),
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+  supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET || "portfolio",
 };
 
 if (env.isProd && (!process.env.AUTH_SECRET || authSecret === DEFAULT_AUTH_SECRET)) {

@@ -8,6 +8,10 @@ import { requireAdmin } from "../middlewares/auth.middleware";
 import { createRateLimit } from "../middlewares/rate-limit.middleware";
 import { validateBody, validateQuery } from "../middlewares/validate.middleware";
 import {
+  deleteSupabasePortfolioImage,
+  uploadPortfolioImage,
+} from "../services/portfolio-storage";
+import {
   createPortfolioSchema,
   portfolioListQuerySchema,
   updatePortfolioSchema,
@@ -15,21 +19,10 @@ import {
 
 const router = Router();
 
-const uploadDir = path.resolve(process.cwd(), "uploads", "portfolio");
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadDir),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const safeExt = [".jpg", ".jpeg", ".png", ".webp"].includes(ext) ? ext : ".jpg";
-    const safeName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${safeExt}`;
-    cb(null, safeName);
-  },
-});
+const legacyUploadDir = path.resolve(process.cwd(), "uploads", "portfolio");
 
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const allowed = ["image/jpeg", "image/png", "image/webp"];
@@ -46,15 +39,16 @@ const uploadLimiter = createRateLimit({
   message: "Terlalu banyak unggahan. Coba lagi nanti.",
 });
 
-function toStoredImageUrl(filename: string): string {
-  return `/uploads/portfolio/${filename}`;
-}
-
-function deleteStoredImage(imageUrl?: string | null) {
+function deleteLegacyStoredImage(imageUrl?: string | null) {
   if (!imageUrl || !imageUrl.startsWith("/uploads/portfolio/")) return;
   const filename = path.basename(imageUrl);
-  const fullPath = path.join(uploadDir, filename);
+  const fullPath = path.join(legacyUploadDir, filename);
   if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
+}
+
+async function deletePortfolioImages(imageUrl?: string | null) {
+  deleteLegacyStoredImage(imageUrl);
+  await deleteSupabasePortfolioImage(imageUrl);
 }
 
 router.get("/", validateQuery(portfolioListQuerySchema), async (req, res, next) => {
@@ -71,7 +65,7 @@ router.get("/", validateQuery(portfolioListQuerySchema), async (req, res, next) 
 });
 
 router.post("/upload", requireAdmin, uploadLimiter, (req, res, next) => {
-  upload.single("file")(req, res, (err: unknown) => {
+  upload.single("file")(req, res, async (err: unknown) => {
     if (err) {
       if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
         next(badRequest("Ukuran gambar maksimal 5MB."));
@@ -84,7 +78,12 @@ router.post("/upload", requireAdmin, uploadLimiter, (req, res, next) => {
       next(badRequest("File gambar wajib diunggah."));
       return;
     }
-    res.status(201).json({ success: true, url: toStoredImageUrl(req.file.filename) });
+    try {
+      const url = await uploadPortfolioImage(req.file);
+      res.status(201).json({ success: true, url });
+    } catch (uploadError) {
+      next(uploadError);
+    }
   });
 });
 
@@ -131,7 +130,7 @@ router.patch(
       });
       const imageChanged = Object.prototype.hasOwnProperty.call(req.body, "imageUrl");
       if (imageChanged && existing.imageUrl && existing.imageUrl !== item.imageUrl) {
-        deleteStoredImage(existing.imageUrl);
+        await deletePortfolioImages(existing.imageUrl);
       }
       res.json({ success: true, item });
     } catch (err) {
@@ -149,7 +148,7 @@ router.delete("/admin/:id", requireAdmin, async (req, res, next) => {
       return;
     }
     await prisma.portfolioItem.delete({ where: { id } });
-    deleteStoredImage(existing.imageUrl);
+    await deletePortfolioImages(existing.imageUrl);
     res.json({ success: true, ok: true, id });
   } catch (err) {
     next(err);

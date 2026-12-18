@@ -579,7 +579,7 @@ html {
   color: white;
   background:
     linear-gradient(rgba(12, 40, 57, .9), rgba(12, 40, 57, .94)),
-    url("../assets/gsp-product-apparel.png") center 42% / cover;
+    url("/portfolio/gsp-product-apparel.png") center 42% / cover;
 }
 .portfolio-footer .footer-logo-img {
   height: 40px;
