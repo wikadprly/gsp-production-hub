@@ -144,6 +144,13 @@ export const icons: Record<string, ReactNode> = {
       <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
     </>
   ),
+  image: (
+    <>
+      <rect x="8" y="3" width="13" height="13" rx="2" />
+      <path d="m8 11 3-3 4 4 3-3 3 3" />
+      <path d="M16 19H5a2 2 0 0 1-2-2V6" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {

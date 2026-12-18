@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../styles/portfolio.css";
 import portfolioHero from "../assets/gsp-portfolio-hero.png";
 import apparelPortfolio from "../assets/gsp-product-apparel.png";
@@ -10,38 +10,175 @@ import mapIcon from "../assets/map.png";
 import whatsappBlueIcon from "../assets/whatsapp-blue.png";
 import instagramBlueIcon from "../assets/instagram-blue.png";
 import mapBlueIcon from "../assets/map-blue.png";
+import {
+  fetchPublicPortfolio,
+  resolveImageUrl,
+  type PortfolioCategory,
+  type PortfolioItem,
+} from "../api/portfolio.api";
+
+type CropPosition = "left" | "center" | "right";
+
+type ProductEntry = {
+  name: string;
+  description: string;
+  tone: string;
+};
+
+type GalleryEntry = {
+  id: string;
+  category: string;
+  title: string;
+  description: string;
+  image: string;
+  position: CropPosition;
+};
+
+const PRODUCT_TONES = ["sky", "navy", "slate", "cream", "aqua", "blue", "amber", "mint"] as const;
+const CROP_POSITIONS: CropPosition[] = ["left", "center", "right"];
+
+const CATEGORY_TO_LABEL: Record<PortfolioCategory, string> = {
+  KEMEJA: "Kemeja",
+  JAKET: "Jaket",
+  KAOS: "Kaos",
+  ATRIBUT: "Atribut",
+};
+
+function normalizeCropPosition(value: string | null | undefined, index: number): CropPosition {
+  if (value === "left" || value === "center" || value === "right") return value;
+  return CROP_POSITIONS[index % CROP_POSITIONS.length];
+}
+
+const FALLBACK_PRODUCTS: ProductEntry[] = [
+  { name: "Kemeja PDH", description: "Seragam formal organisasi", tone: "sky" },
+  { name: "Jaket Angkatan", description: "Jaket custom untuk identitas angkatan", tone: "navy" },
+  { name: "Vest", description: "Outer praktis untuk tim dan komunitas", tone: "slate" },
+  { name: "Kaos", description: "Kaos acara, komunitas, dan perusahaan", tone: "cream" },
+  { name: "Lanyard", description: "Tali identitas dengan desain custom", tone: "aqua" },
+  { name: "ID Card", description: "Kartu identitas untuk tim dan acara", tone: "blue" },
+  { name: "Plakat", description: "Apresiasi dan kenang-kenangan acara", tone: "amber" },
+  { name: "Pin", description: "Aksesori kecil untuk identitas komunitas", tone: "mint" },
+];
+
+const FALLBACK_GALLERY: GalleryEntry[] = [
+  {
+    id: "fallback-1",
+    category: "Kemeja",
+    title: "Kemeja PDH Organisasi",
+    description: "Bordir identitas dan detail saku",
+    image: apparelPortfolio,
+    position: "left",
+  },
+  {
+    id: "fallback-2",
+    category: "Jaket",
+    title: "Jaket Angkatan",
+    description: "Kombinasi warna dan detail rib",
+    image: apparelPortfolio,
+    position: "center",
+  },
+  {
+    id: "fallback-3",
+    category: "Atribut",
+    title: "Vest Lapangan",
+    description: "Banyak saku untuk aktivitas tim",
+    image: apparelPortfolio,
+    position: "right",
+  },
+  {
+    id: "fallback-4",
+    category: "Kaos",
+    title: "Kaos Acara",
+    description: "Sablon custom untuk kebutuhan kegiatan",
+    image: detailPortfolio,
+    position: "left",
+  },
+  {
+    id: "fallback-5",
+    category: "Atribut",
+    title: "Lanyard & ID Card",
+    description: "Paket identitas untuk panitia",
+    image: detailPortfolio,
+    position: "center",
+  },
+  {
+    id: "fallback-6",
+    category: "Atribut",
+    title: "Plakat & Pin Identitas",
+    description: "Detail kecil yang memperkuat identitas",
+    image: detailPortfolio,
+    position: "right",
+  },
+];
 
 export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
   const [portfolioFilter, setPortfolioFilter] = useState("Semua");
   const [menuOpen, setMenuOpen] = useState(false);
   const [navScrolled, setNavScrolled] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
-  const [lightboxItem, setLightboxItem] = useState<string[] | null>(null);
+  const [productModal, setProductModal] = useState<ProductEntry | null>(null);
+  const [lightboxItem, setLightboxItem] = useState<GalleryEntry | null>(null);
   const [openFaq, setOpenFaq] = useState(0);
   const [hoveredSocial, setHoveredSocial] = useState<"wa" | "ig" | "map" | null>(null);
+  const [apiItems, setApiItems] = useState<PortfolioItem[] | null>(null);
+  const [apiLoaded, setApiLoaded] = useState(false);
 
-  const products = [
-    ["Kemeja PDH", "Seragam formal organisasi", "sky"],
-    ["Jaket Angkatan", "Jaket custom untuk identitas angkatan", "navy"],
-    ["Vest", "Outer praktis untuk tim dan komunitas", "slate"],
-    ["Kaos", "Kaos acara, komunitas, dan perusahaan", "cream"],
-    ["Lanyard", "Tali identitas dengan desain custom", "aqua"],
-    ["ID Card", "Kartu identitas untuk tim dan acara", "blue"],
-    ["Plakat", "Apresiasi dan kenang-kenangan acara", "amber"],
-    ["Pin", "Aksesori kecil untuk identitas komunitas", "mint"],
-  ];
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await fetchPublicPortfolio();
+        if (!active || !Array.isArray(data)) return;
+        setApiItems(data.filter((item) => item.isActive));
+        setApiLoaded(true);
+      } catch {
+        if (!active) return;
+        setApiItems(null);
+        setApiLoaded(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const portfolioItems = [
-    ["Kemeja", "Kemeja PDH Organisasi", "Bordir identitas dan detail saku", apparelPortfolio, "left"],
-    ["Jaket", "Jaket Angkatan", "Kombinasi warna dan detail rib", apparelPortfolio, "center"],
-    ["Atribut", "Vest Lapangan", "Banyak saku untuk aktivitas tim", apparelPortfolio, "right"],
-    ["Kaos", "Kaos Acara", "Sablon custom untuk kebutuhan kegiatan", detailPortfolio, "left"],
-    ["Atribut", "Lanyard & ID Card", "Paket identitas untuk panitia", detailPortfolio, "center"],
-    ["Atribut", "Detail Bordir & Pin", "Detail kecil yang memperkuat identitas", detailPortfolio, "right"],
-  ];
+  const products = useMemo<ProductEntry[]>(() => {
+    const apiProducts = apiItems?.filter((item) => item.section === "PRODUCT") ?? [];
+    if (!apiLoaded || apiProducts.length === 0) return FALLBACK_PRODUCTS;
 
-  const visiblePortfolio = portfolioItems.filter(
-    ([category]) => portfolioFilter === "Semua" || category === portfolioFilter,
+    return [...apiProducts]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((item, index) => ({
+        name: item.name,
+        description: item.description,
+        tone: item.tone || PRODUCT_TONES[index % PRODUCT_TONES.length],
+      }));
+  }, [apiItems, apiLoaded]);
+
+  const portfolioItems = useMemo<GalleryEntry[]>(() => {
+    if (!apiLoaded || apiItems === null) return FALLBACK_GALLERY;
+
+    const apiGallery = apiItems.filter((item) => item.section === "GALLERY");
+    return [...apiGallery]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((item, index) => {
+        const resolved = resolveImageUrl(item.imageUrl);
+        return {
+          id: item.id,
+          category: CATEGORY_TO_LABEL[item.category] ?? item.category,
+          title: item.name,
+          description: item.description,
+          image: resolved || detailPortfolio,
+          position: normalizeCropPosition(item.cropPosition, index),
+        };
+      });
+  }, [apiItems, apiLoaded]);
+
+  const visiblePortfolio = useMemo(
+    () =>
+      portfolioItems.filter(
+        (item) => portfolioFilter === "Semua" || item.category === portfolioFilter,
+      ),
+    [portfolioItems, portfolioFilter],
   );
 
   useEffect(() => {
@@ -50,7 +187,9 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
     window.addEventListener("scroll", onScroll, { passive: true });
     const observer = new IntersectionObserver(
       (entries) =>
-        entries.forEach((entry) => entry.isIntersecting && entry.target.classList.add("is-visible")),
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) entry.target.classList.add("is-visible");
+        }),
       { threshold: 0.12 },
     );
     document
@@ -60,11 +199,12 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
       window.removeEventListener("scroll", onScroll);
       observer.disconnect();
     };
-  }, []);
+  }, [apiItems, portfolioFilter]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        setProductModal(null);
         setLightboxItem(null);
         setMenuOpen(false);
       }
@@ -74,9 +214,10 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
   }, []);
 
   const moveLightbox = (direction: number) => {
-    if (!lightboxItem) return;
-    const current = visiblePortfolio.findIndex((item) => item[1] === lightboxItem[1]);
-    const next = (current + direction + visiblePortfolio.length) % visiblePortfolio.length;
+    if (!lightboxItem || visiblePortfolio.length === 0) return;
+    const current = visiblePortfolio.findIndex((item) => item.id === lightboxItem.id);
+    const baseIndex = current >= 0 ? current : 0;
+    const next = (baseIndex + direction + visiblePortfolio.length) % visiblePortfolio.length;
     setLightboxItem(visiblePortfolio[next]);
   };
 
@@ -86,7 +227,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
     <main className="portfolio-page">
       <header className={`portfolio-nav ${navScrolled ? "scrolled" : ""}`}>
         <a className="portfolio-brand" href="#beranda" aria-label="GSP Apparel">
-         <img src="/logo-gsp.jpg" alt="GSP Apparel Logo" className="brand-mark brand-logo-img" />
+          <img src="/logo-gsp.jpg" alt="GSP Apparel Logo" className="brand-mark brand-logo-img" />
           <span>
             <b>GSP Apparel</b>
             <small>Konveksi Semarang</small>
@@ -205,56 +346,39 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             <h2>Satu tempat untuk berbagai kebutuhan apparel.</h2>
           </div>
           <p>
-            Pilih jenis produk, lalu diskusikan bahan, warna, ukuran, dan detail desain dengan tim kami.
+            Klik jenis produk untuk melihat info singkat, lalu diskusikan bahan, warna, ukuran, dan
+            detail desain bersama tim kami.
           </p>
         </div>
         <div className="product-grid">
-          {products.map(([name, description, tone], index) => (
+          {products.map((product, index) => (
             <article
-              className={`product-card compact ${selectedProduct === name ? "selected" : ""}`}
-              key={name}
+              className="product-card compact"
+              key={`${product.name}-${index}`}
               role="button"
               tabIndex={0}
-              aria-pressed={selectedProduct === name}
-              onClick={() => setSelectedProduct((current) => (current === name ? null : name))}
+              onClick={() => setProductModal(product)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  setSelectedProduct((current) => (current === name ? null : name));
+                  setProductModal(product);
                 }
               }}
             >
-              <div className={`product-icon ${tone}`}>
+              <div className={`product-icon ${product.tone}`}>
                 <span>{String(index + 1).padStart(2, "0")}</span>
                 <Icon name={index < 4 ? "box" : index < 6 ? "external" : "spark"} size={24} />
               </div>
               <div className="product-copy">
-                <h3>{name}</h3>
-                <p>{description}</p>
+                <h3>{product.name}</h3>
+                <p>{product.description}</p>
                 <span>
-                  {selectedProduct === name ? "Tutup detail" : "Pilih produk"} <b>→</b>
+                  Detail produk <b>→</b>
                 </span>
               </div>
             </article>
           ))}
         </div>
-        {selectedProduct && (
-          <div className="product-selection" role="status">
-            <span>
-              <Icon name="check" />
-            </span>
-            <div>
-              <small>Produk dipilih</small>
-              <b>{selectedProduct}</b>
-              <p>
-                Kami dapat membantu menentukan bahan, warna, ukuran, jumlah, serta detail desainnya.
-              </p>
-            </div>
-            <a href="#kontak">
-              Tanya produk ini <Icon name="arrow" size={15} />
-            </a>
-          </div>
-        )}
       </section>
 
       <section className="portfolio-gallery-section reveal" id="portofolio">
@@ -263,9 +387,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             <span className="eyebrow">Hasil Produksi</span>
             <h2>Lihat detail dari setiap pengerjaan.</h2>
           </div>
-          <p>
-            Beberapa contoh produk dan detail pengerjaan apparel custom GSP Apparel.
-          </p>
+          <p>Beberapa contoh produk dan detail pengerjaan apparel custom GSP Apparel.</p>
         </div>
         <div className="gallery-filters" aria-label="Filter portofolio">
           {["Semua", "Kemeja", "Jaket", "Kaos", "Atribut"].map((filter) => (
@@ -278,30 +400,62 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             </button>
           ))}
         </div>
-        <div className="portfolio-gallery">
-          {visiblePortfolio.map(([category, title, description, image, position]) => (
-            <article
-              key={title}
-              role="button"
-              tabIndex={0}
-              onClick={() => setLightboxItem([category, title, description, image, position])}
-              onKeyDown={(event) =>
-                event.key === "Enter" &&
-                setLightboxItem([category, title, description, image, position])
-              }
-            >
-              <img className={`crop-${position}`} src={image} alt={`Contoh ${title}`} />
-              <span className="gallery-zoom">
-                <Icon name="search" size={16} /> Perbesar
-              </span>
-              <div>
-                <small>{category}</small>
-                <h3>{title}</h3>
-                <p>{description}</p>
-              </div>
-            </article>
-          ))}
-        </div>
+
+        {visiblePortfolio.length === 0 ? (
+          <div className="gallery-empty-state">
+            <b>
+              {portfolioFilter === "Semua"
+                ? "Belum ada produk"
+                : `Belum ada produk di kategori ${portfolioFilter}`}
+            </b>
+            <p>
+              {portfolioFilter === "Semua"
+                ? "Hasil produksi yang aktif di admin akan tampil di sini."
+                : "Coba pilih kategori lain atau tampilkan semua hasil produksi."}
+            </p>
+            {portfolioFilter !== "Semua" && (
+              <button
+                type="button"
+                className="portfolio-secondary"
+                onClick={() => setPortfolioFilter("Semua")}
+              >
+                Tampilkan Semua
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="portfolio-gallery">
+            {visiblePortfolio.map((item) => (
+              <article
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setLightboxItem(item)}
+                onKeyDown={(event) => event.key === "Enter" && setLightboxItem(item)}
+              >
+                <img
+                  className={`crop-${item.position}`}
+                  src={item.image}
+                  alt={`Contoh ${item.title}`}
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    if (target.src !== detailPortfolio) {
+                      target.src = detailPortfolio;
+                    }
+                  }}
+                />
+                <span className="gallery-zoom">
+                  <Icon name="search" size={16} /> Perbesar
+                </span>
+                <div>
+                  <small>{item.category}</small>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="why-section reveal">
@@ -421,12 +575,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
           <p>
             Ceritakan kebutuhan apparel Anda, kami bantu diskusikan spesifikasi dan detail pesanan.
           </p>
-          <button
-            className="portfolio-primary"
-            onClick={() =>
-              window.alert("Tambahkan nomor WhatsApp Business GSP untuk mengaktifkan tombol ini.")
-            }
-          >
+          <button className="portfolio-primary">
             Hubungi via WhatsApp <span>→</span>
           </button>
         </div>
@@ -465,7 +614,7 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
         <div className="footer-main">
           <div className="footer-company">
             <div className="footer-brand">
-              <img src="/logo-gsp.jpg" alt="GSP Apparel" className="brand-mark footer-logo-img"/>
+              <img src="/logo-gsp.jpg" alt="GSP Apparel" className="brand-mark footer-logo-img" />
               <span>
                 <b>GSP Apparel</b>
                 <small>Konveksi Semarang</small>
@@ -476,18 +625,35 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
               kebutuhan produk Anda bersama tim GSP.
             </p>
             <div className="footer-socials" aria-label="Media sosial GSP Apparel">
-              <a href="#kontak" aria-label="WhatsApp GSP" onMouseEnter={() => setHoveredSocial("wa")} onMouseLeave={() => setHoveredSocial(null)} onFocus={() => setHoveredSocial("wa")} onBlur={() => setHoveredSocial(null)}>
-                <img src={hoveredSocial === "wa" ? whatsappBlueIcon : whatsappIcon} alt="WhatsApp" className="footer-social-icon" />
+              <a
+                href="#kontak"
+                aria-label="WhatsApp GSP"
+                onMouseEnter={() => setHoveredSocial("wa")}
+                onMouseLeave={() => setHoveredSocial(null)}
+                onFocus={() => setHoveredSocial("wa")}
+                onBlur={() => setHoveredSocial(null)}
+              >
+                <img
+                  src={hoveredSocial === "wa" ? whatsappBlueIcon : whatsappIcon}
+                  alt="WhatsApp"
+                  className="footer-social-icon"
+                />
               </a>
-              <a href="https://www.instagram.com/gsp.apparell/" 
-                target="_blank" 
-                rel="noreferrer" 
-                aria-label="Instagram GSP" 
-                onMouseEnter={() => setHoveredSocial("ig")} 
-                onMouseLeave={() => setHoveredSocial(null)} 
-                onFocus={() => setHoveredSocial("ig")} 
-                onBlur={() => setHoveredSocial(null)}>
-                <img src={hoveredSocial === "ig" ? instagramBlueIcon : instagramIcon} alt="Instagram" className="footer-social-icon" />
+              <a
+                href="https://www.instagram.com/gsp.apparell/"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Instagram GSP"
+                onMouseEnter={() => setHoveredSocial("ig")}
+                onMouseLeave={() => setHoveredSocial(null)}
+                onFocus={() => setHoveredSocial("ig")}
+                onBlur={() => setHoveredSocial(null)}
+              >
+                <img
+                  src={hoveredSocial === "ig" ? instagramBlueIcon : instagramIcon}
+                  alt="Instagram"
+                  className="footer-social-icon"
+                />
               </a>
               <a
                 href="https://maps.google.com/?q=Gayamsari+Semarang"
@@ -499,7 +665,11 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
                 onFocus={() => setHoveredSocial("map")}
                 onBlur={() => setHoveredSocial(null)}
               >
-                <img src={hoveredSocial === "map" ? mapBlueIcon : mapIcon} alt="Lokasi Maps" className="footer-social-icon" />
+                <img
+                  src={hoveredSocial === "map" ? mapBlueIcon : mapIcon}
+                  alt="Lokasi Maps"
+                  className="footer-social-icon"
+                />
               </a>
             </div>
           </div>
@@ -535,12 +705,58 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
         </div>
       </footer>
 
+      {productModal && (
+        <div
+          className="product-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detail ${productModal.name}`}
+          onMouseDown={() => setProductModal(null)}
+        >
+          <div className="product-modal-card" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="product-modal-head">
+              <span className={`product-modal-badge ${productModal.tone}`}>Produk Custom</span>
+              <button
+                type="button"
+                className="product-modal-close"
+                onClick={() => setProductModal(null)}
+                aria-label="Tutup detail produk"
+              >
+                ×
+              </button>
+            </div>
+            <h3>{productModal.name}</h3>
+            <p>{productModal.description}</p>
+            <div className="product-modal-note">
+              Bahan, warna, bordir/sablon, ukuran, dan jumlah dapat disesuaikan saat diskusi
+              bersama tim GSP Apparel.
+            </div>
+            <div className="product-modal-actions">
+              <a
+                className="portfolio-primary"
+                href="#kontak"
+                onClick={() => setProductModal(null)}
+              >
+                Diskusikan di Kontak <span>→</span>
+              </a>
+              <button
+                type="button"
+                className="portfolio-secondary"
+                onClick={() => setProductModal(null)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {lightboxItem && (
         <div
           className="portfolio-lightbox"
           role="dialog"
           aria-modal="true"
-          aria-label={`Pratinjau ${lightboxItem[1]}`}
+          aria-label={`Pratinjau ${lightboxItem.title}`}
           onMouseDown={() => setLightboxItem(null)}
         >
           <button
@@ -561,11 +777,21 @@ export default function Portfolio({ onAdmin }: { onAdmin: () => void }) {
             ←
           </button>
           <div className="lightbox-content" onMouseDown={(event) => event.stopPropagation()}>
-            <img className={`crop-${lightboxItem[4]}`} src={lightboxItem[3]} alt={lightboxItem[1]} />
+            <img
+              className={`crop-${lightboxItem.position}`}
+              src={lightboxItem.image}
+              alt={lightboxItem.title}
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (target.src !== detailPortfolio) {
+                  target.src = detailPortfolio;
+                }
+              }}
+            />
             <div>
-              <small>{lightboxItem[0]}</small>
-              <h3>{lightboxItem[1]}</h3>
-              <p>{lightboxItem[2]}</p>
+              <small>{lightboxItem.category}</small>
+              <h3>{lightboxItem.title}</h3>
+              <p>{lightboxItem.description}</p>
             </div>
           </div>
           <button

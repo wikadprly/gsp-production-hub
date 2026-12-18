@@ -123,6 +123,7 @@ const PAGE_PATHS: Record<Page, string> = {
   queue: "/admin/queue",
   detail: "/admin/orders",
   settings: "/admin/settings",
+  portfolio: "/admin/portfolio",
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {

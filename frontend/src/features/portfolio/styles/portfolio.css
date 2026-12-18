@@ -8,13 +8,6 @@ html {
   overflow-x: clip;
   color: #153047;
   background: #fbfdfe;
-}
-
-.portfolio-page {
-  min-height: 100vh;
-  overflow-x: clip;
-  color: #153047;
-  background: #fbfdfe;
   scroll-behavior: smooth;
 }
 .portfolio-nav {
@@ -58,13 +51,13 @@ html {
   font-size: 9px;
 }
 
-.brand-mark.brand-logo-img {
-  height: 44px;          
-  width: auto;           
+.portfolio-brand .brand-logo-img {
+  height: 44px;
+  width: auto;
   object-fit: contain;
   background: transparent;
   padding: 0;
-  border-radius: 6px;    
+  border-radius: 6px;
   mix-blend-mode: multiply;
 }
 
@@ -588,14 +581,16 @@ html {
     linear-gradient(rgba(12, 40, 57, .9), rgba(12, 40, 57, .94)),
     url("../assets/gsp-product-apparel.png") center 42% / cover;
 }
-footer-logo-img {
+.portfolio-footer .footer-logo-img {
   height: 40px;
   width: auto;
   object-fit: contain;
-  background: #ffffff; /* karena logo-gsp.jpg masih putih, kasih frame bersih di footer gelap */
-  padding: 4px 8px;
+  background: transparent;
+  padding: 0;
   border-radius: 8px;
   display: block;
+  mix-blend-mode: normal;
+  filter: none;
 }
 
 .footer-social-icon {
@@ -841,6 +836,13 @@ footer-logo-img {
   justify-content: space-between;
   cursor: pointer;
 }
+.product-card.compact.static {
+  cursor: default;
+}
+.product-card.compact.static:hover {
+  transform: none;
+  box-shadow: none;
+}
 .product-icon {
   height: 88px;
   padding: 15px;
@@ -940,6 +942,7 @@ footer-logo-img {
   margin-top: 34px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 7px;
 }
 .gallery-filters button {
@@ -959,6 +962,29 @@ footer-logo-img {
   border-color: #0369a1;
   background: #0369a1;
 }
+.gallery-context-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 11px;
+  font-weight: 600;
+}
+.gallery-context-badge button {
+  height: auto;
+  padding: 0 2px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
 .portfolio-gallery {
   margin-top: 23px;
   display: grid;
@@ -972,8 +998,15 @@ footer-logo-img {
   background: white;
   box-shadow: 0 4px 16px rgba(15, 55, 76, 0.06);
   cursor: zoom-in;
-  transition: transform .25s ease, box-shadow .25s ease;
+  transition: transform .25s ease, box-shadow .25s ease, opacity .2s ease, outline-color .2s ease;
   animation: galleryFadeIn .38s cubic-bezier(.2, .8, .2, 1) both;
+}
+.portfolio-gallery.has-focus article:not(.is-highlighted) {
+  opacity: 0.72;
+}
+.portfolio-gallery article.is-highlighted {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
 }
 .portfolio-gallery article:nth-child(2) { animation-delay: .04s; }
 .portfolio-gallery article:nth-child(3) { animation-delay: .08s; }
@@ -1629,4 +1662,31 @@ footer-logo-img {
   .portfolio-gallery article {
     transition: none;
   }
+}
+
+.gallery-empty-state {
+  margin-top: 23px;
+  padding: 44px 24px;
+  border: 1px dashed #c8dce6;
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.gallery-empty-state b {
+  color: #12334d;
+  font-size: 15px;
+}
+
+.gallery-empty-state p {
+  color: #718695;
+  font-size: 12px;
+  max-width: 420px;
+}
+
+.gallery-empty-state .portfolio-secondary {
+  margin-top: 8px;
 }

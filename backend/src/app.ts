@@ -6,6 +6,7 @@ import morgan from "morgan";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middlewares/error.middleware";
 import v1Routes from "./routes";
+import path from "node:path";
 
 export function createApp() {
   const app = express();
@@ -61,6 +62,9 @@ export function createApp() {
       health: "/api/v1/health",
     });
   });
+
+  const uploadsDir = path.resolve(process.cwd(), "uploads");
+  app.use("/uploads", express.static(uploadsDir));
 
   app.use("/api/v1", v1Routes);
 

@@ -17,6 +17,7 @@ import { FinancePage } from "@/components/pages/finance-page";
 import { CustomersPage } from "@/components/pages/customers-page";
 import { CustomerDetailPage } from "@/components/pages/customer-detail-page";
 import { SettingsPage } from "@/components/pages/settings-page";
+import AdminPortfolioPage from "@/features/portfolio/pages/admin-portfolio";
 
 function DashboardRoute() {
   const { loggedIn, refreshKey, navigate, setOrderPreset, setAiDraft } = useApp();
@@ -337,6 +338,7 @@ export default function App() {
           <Route path="queue" element={<QueueRoute />} />
           <Route path="finance" element={<FinanceRoute />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="portfolio" element={<AdminPortfolioPage />} />
         </Route>
       </Route>
       <Route path="/orders/*" element={<Navigate to="/admin/orders" replace />} />

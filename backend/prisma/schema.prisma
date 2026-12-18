@@ -101,6 +101,7 @@ model User {
   aiParseLogs   AiParseLog[]
   shipments     OrderShipment[]
   aiReports     AiReport[]
+  portfolioItems PortfolioItem[]
 
   @@map("users")
 }
@@ -345,3 +346,37 @@ model AiReport {
   @@map("ai_reports")
 }
 
+/// Jenis konten pada halaman portofolio publik.
+enum PortfolioSection {
+  PRODUCT 
+  GALLERY 
+}
+
+enum PortfolioCategory {
+  KEMEJA
+  JAKET
+  KAOS
+  ATRIBUT
+}
+
+/// Konten katalog & galeri khusus halaman portofolio publik 
+model PortfolioItem {
+  id           String            @id @default(cuid())
+  section      PortfolioSection  @default(PRODUCT)
+  category     PortfolioCategory @default(ATRIBUT)
+  name         String
+  description  String            @db.Text
+  tone         String            @default("sky")    // dipakai untuk kartu PRODUCT jika belum ada gambar
+  cropPosition String            @default("center") @map("crop_position") // "left" | "center" | "right"
+  imageUrl     String?           @map("image_url")
+  sortOrder    Int               @default(0)      @map("sort_order")
+  isActive     Boolean           @default(true)     @map("is_active")
+  createdById  String?           @map("created_by_id")
+  createdBy    User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())  @map("created_at")
+  updatedAt    DateTime          @updatedAt       @map("updated_at")
+
+  @@index([section, isActive, sortOrder])
+  @@index([section, category, isActive])
+  @@map("portfolio_items")
+}
