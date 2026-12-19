@@ -2,12 +2,14 @@
 import "../styles/portfolio.css";
 import portfolioHero from "../assets/gsp-portfolio-hero.png";
 import { Icon } from "@/components/ui/icon";
-import whatsappIcon from "../assets/whatsapp.png";
-import instagramIcon from "../assets/instagram.png";
-import mapIcon from "../assets/map.png";
-import whatsappBlueIcon from "../assets/whatsapp-blue.png";
-import instagramBlueIcon from "../assets/instagram-blue.png";
-import mapBlueIcon from "../assets/map-blue.png";
+import whatsappIcon from "../assets/whatsapp.svg";
+import instagramIcon from "../assets/instagram.svg";
+import mapIcon from "../assets/map.svg";
+import whatsappBlueIcon from "../assets/whatsapp-blue.svg";
+import instagramBlueIcon from "../assets/instagram-blue.svg";
+import mapBlueIcon from "../assets/map-blue.svg";
+import arrowRightIcon from "../assets/arrow.svg";
+import closeIcon from "../assets/x.svg"; 
 import {
   fetchPublicPortfolio,
   resolveImageUrl,
@@ -112,13 +114,7 @@ const FALLBACK_GALLERY: GalleryEntry[] = [
   },
 ];
 
-export default function Portfolio({
-  onAdmin,
-  isAdmin = false,
-}: {
-  onAdmin: () => void;
-  isAdmin?: boolean;
-}) {
+export default function Portfolio() {
   const [portfolioFilter, setPortfolioFilter] = useState("Semua");
   const [menuOpen, setMenuOpen] = useState(false);
   const [navScrolled, setNavScrolled] = useState(false);
@@ -259,10 +255,6 @@ export default function Portfolio({
           </a>
         </nav>
         <div className="portfolio-nav-actions">
-          <button className="admin-login-button" onClick={onAdmin}>
-            <Icon name={isAdmin ? "external" : "logout"} size={17} />
-            {isAdmin ? "Buka Admin" : "Masuk Admin"}
-          </button>
           <button
             className={`portfolio-menu-button ${menuOpen ? "open" : ""}`}
             onClick={() => setMenuOpen((value) => !value)}
@@ -288,7 +280,13 @@ export default function Portfolio({
           </p>
           <div className="hero-actions">
             <a className="portfolio-primary" href="#produk">
-              Lihat Produk <span>â†“</span>
+              Lihat Produk{" "}
+              <img
+                src={arrowRightIcon}
+                alt=""
+                aria-hidden="true"
+                className="btn-arrow-icon hero-arrow-down"
+              />
             </a>
             <a className="portfolio-secondary" href="#kontak">
               Hubungi Kami
@@ -322,7 +320,7 @@ export default function Portfolio({
         <div className="about-visual">
           <img src={apparelPortfolio} alt="Pilihan produk apparel custom GSP" />
           <span>
-            <b>Â± 2 tahun</b> menjalankan usaha konveksi
+            <b>2 tahun</b> menjalankan usaha konveksi
           </span>
         </div>
         <div className="about-copy">
@@ -381,8 +379,8 @@ export default function Portfolio({
                 <h3>{product.name}</h3>
                 <p>{product.description}</p>
                 <span>
-                  Detail produk <b>â†’</b>
-                </span>
+                Detail produk <img src={arrowRightIcon} alt="" aria-hidden="true" className="btn-arrow-icon" />
+              </span>
               </div>
             </article>
           ))}
@@ -584,7 +582,7 @@ export default function Portfolio({
             Ceritakan kebutuhan apparel Anda, kami bantu diskusikan spesifikasi dan detail pesanan.
           </p>
           <button className="portfolio-primary">
-            Hubungi via WhatsApp <span>â†’</span>
+            Hubungi via WhatsApp <img src={arrowRightIcon} alt="" aria-hidden="true" className="btn-arrow-icon" />          
           </button>
         </div>
         <div className="contact-cards">
@@ -708,8 +706,8 @@ export default function Portfolio({
           </div>
         </div>
         <div className="footer-bottom">
-          <span>Â© 2026 GSP Apparel. Seluruh hak cipta dilindungi.</span>
-          <span>Gayamsari Â· Semarang Â· Indonesia</span>
+          <span>&copy; 2026 GSP Apparel. Seluruh hak cipta dilindungi.</span>
+          <span>Gayamsari &middot; Semarang &middot; Indonesia</span>
         </div>
       </footer>
 
@@ -730,7 +728,7 @@ export default function Portfolio({
                 onClick={() => setProductModal(null)}
                 aria-label="Tutup detail produk"
               >
-                Ã—
+                <img src={closeIcon} alt="" aria-hidden="true" className="btn-close-icon" />
               </button>
             </div>
             <h3>{productModal.name}</h3>
@@ -745,7 +743,7 @@ export default function Portfolio({
                 href="#kontak"
                 onClick={() => setProductModal(null)}
               >
-                Diskusikan di Kontak <span>â†’</span>
+                Diskusikan di Kontak <img src={arrowRightIcon} alt="" aria-hidden="true" className="btn-arrow-icon" />
               </a>
               <button
                 type="button"
@@ -772,7 +770,7 @@ export default function Portfolio({
             onClick={() => setLightboxItem(null)}
             aria-label="Tutup pratinjau"
           >
-            Ã—
+            <img src={closeIcon} alt="" aria-hidden="true" className="btn-close-icon" />
           </button>
           <button
             className="lightbox-arrow previous"
@@ -810,7 +808,7 @@ export default function Portfolio({
             }}
             aria-label="Foto berikutnya"
           >
-            â†’
+            <img src={arrowRightIcon} alt="" aria-hidden="true" />
           </button>
         </div>
       )}

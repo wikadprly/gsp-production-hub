@@ -73,19 +73,6 @@ html {
 .portfolio-nav nav a:hover {
   color: #0369a1;
 }
-.admin-login-button {
-  height: 40px;
-  padding: 0 15px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid #cae7f4;
-  border-radius: 9px;
-  color: #0369a1;
-  background: white;
-  font-size: 11px;
-  font-weight: 750;
-}
 .portfolio-nav-actions {
   display: flex;
   align-items: center;
@@ -364,6 +351,14 @@ html {
   background: white;
   transition: .2s ease;
 }
+
+.product-modal-close .btn-close-icon,
+.lightbox-close .btn-close-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
 .product-card:hover {
   transform: translateY(-5px);
   box-shadow: 0 18px 35px rgba(20, 63, 88, .1);
@@ -1489,9 +1484,6 @@ html {
   }
   .portfolio-menu-button {
     display: grid;
-  }
-  .admin-login-button {
-    padding: 0 11px;
   }
   .portfolio-hero {
     width: 100%;

@@ -279,15 +279,7 @@ function FinanceRoute() {
 }
 
 function PortfolioRoute() {
-  const { loggedIn } = useApp();
-  return (
-    <Portfolio
-      isAdmin={loggedIn}
-      onAdmin={() => {
-        window.location.href = loggedIn ? "/admin" : "/admin/login";
-      }}
-    />
-  );
+  return <Portfolio />;
 }
 
 function AdminLoginRoute() {
