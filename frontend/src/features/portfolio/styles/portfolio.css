@@ -364,6 +364,14 @@ html {
   background: white;
   transition: .2s ease;
 }
+
+.product-modal-close .btn-close-icon,
+.lightbox-close .btn-close-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
 .product-card:hover {
   transform: translateY(-5px);
   box-shadow: 0 18px 35px rgba(20, 63, 88, .1);
