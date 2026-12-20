@@ -149,7 +149,12 @@ gsp-production-hub/
 ├─ package.json               # skrip root (pnpm + concurrently)
 └─ README.md
 ```
+### Model AI untuk Pengumpulan Capstone
 
+File model dapat dilihat dan diunduh melalui [folder Google Drive Model AI](https://drive.google.com/drive/folders/1avahwOU_M_79yicKCBv8gBWmFU_ekdvr?usp=drive_link).
+
+- `intent_model.joblib` untuk klasifikasi maksud pesan.
+- `risk_model.joblib` untuk penilaian risiko keterlambatan pesanan.
 ---
 
 ## 8. Routing Frontend
